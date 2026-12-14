@@ -1808,6 +1808,7 @@ function panel(x, y, w, h, alpha) {
 
 function drawHUD() {
   if (Game.mode === "title") return;
+  if (Game.hudOff) return;
 
   // ---- clock / day
   panel(6, 6, 92, 24);
@@ -2125,6 +2126,8 @@ window.SENJA = {
   growAll() { for (const c of crops) { c.stage = "ripe"; c.growth = CROP_GROW; } },
   plantAll() { let n = 0; for (const c of crops) { if (c.stage === "empty" && n < 20) { c.stage = "sprout"; c.growth = n % 4; n++; } } },
   setMode(m) { Game.mode = m; },
+  hud(off) { Game.hudOff = !!off; },
+  toast() { Game.toast = ""; Game.toastT = 0; Game.hint = ""; },
   at,
   map() {
     const chars = [".", "~", "s", "S", "p", "g", "G", "#", "8", "o"];
