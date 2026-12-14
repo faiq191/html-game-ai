@@ -1,0 +1,2144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SENJA — prototype</title>
+<style>
+  html,body{margin:0;height:100%;background:#0b0910;overflow:hidden;
+            font-family:ui-monospace,Consolas,monospace}
+  #stage{position:fixed;inset:0;display:grid;place-items:center}
+  canvas{image-rendering:pixelated;image-rendering:crisp-edges;display:block;
+         cursor:crosshair}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="view" width="480" height="270"></canvas></div>
+<script>
+"use strict";
+/* ==========================================================================
+   SENJA — a cozy 2D slow-living prototype.
+   All art is drawn by code on a 480x270 canvas. No images, no fonts,
+   no libraries, no network calls.
+
+   The village has lost its light. Farm, fish and forage to earn oil,
+   then light the four lanterns and wake the village.
+   ========================================================================== */
+
+const VW = 480, VH = 270, TS = 16;
+const canvas = document.getElementById("view");
+const g = canvas.getContext("2d");
+g.imageSmoothingEnabled = false;
+
+/* ------------------------------------------------------------------ colour */
+const PAL = {
+  ink:      "#241a2e",
+  inkSoft:  "#3a2b45",
+  cream:    "#f7e7c8",
+  paper:    "#efe0c2",
+  gold:     "#f2c66d",
+  goldSoft: "#ffe3a3",
+  coral:    "#e8604c",
+  coralDeep:"#b84336",
+  teal:     "#4e9d9d",
+  tealDeep: "#2f6c6f",
+  plum:     "#4a3a5c",
+  night:    "#151022",
+  glass:    "#ffd28a",
+  glassLit: "#ffeec0",
+  grassA:   "#4a7148",
+  grassB:   "#5c8a4f",
+  grassC:   "#77a45a",
+  grassD:   "#3f6040",
+  grassE:   "#86ab5f",
+  pathA:    "#9d7b57",
+  pathB:    "#b08d63",
+  pathC:    "#8a6a4a",
+  pathD:    "#c6a87c",
+  sandA:    "#c9a878",
+  sandB:    "#dcbe8c",
+  sandC:    "#e9d3a6",
+  sandD:    "#a98a60",
+  waterA:   "#1f4059",
+  waterB:   "#2a5570",
+  waterC:   "#386e86",
+  waterD:   "#6ea3ac",
+  waterE:   "#a8d2ce",
+  soilA:    "#5b4030",
+  soilB:    "#6f5039",
+  soilC:    "#4a3327",
+  soilD:    "#8a6544",
+  woodA:    "#3a2a22",
+  woodB:    "#5b4030",
+  woodC:    "#7d5a3f",
+  woodD:    "#9a7350",
+  woodE:    "#b08a63",
+  wallA:    "#7a6248",
+  wallB:    "#a68a63",
+  wallC:    "#cdb188",
+  wallD:    "#e6d2a9",
+  roofA:    "#5a3125",
+  roofB:    "#8b4a33",
+  roofC:    "#b0603d",
+  roofD:    "#cd8055",
+  leaf1:    "#23402f",
+  leaf2:    "#31553b",
+  leaf3:    "#436b46",
+  leaf4:    "#5d8a53",
+  leaf5:    "#7fae63",
+  leaf6:    "#a3c978",
+  trunkA:   "#2b201a",
+  trunkB:   "#452f24",
+  trunkC:   "#63442f",
+  cloth1:   "#2a5c5e",
+  cloth2:   "#3c8080",
+  cloth3:   "#55a09a",
+  skin:     "#e8b088",
+  skinShade:"#c98a63",
+  hair:     "#35232c",
+  hat1:     "#c9985a",
+  hat2:     "#e8c07a",
+  hat3:     "#a97a42",
+  stoneA:   "#6b6472",
+  stoneB:   "#8d8698",
+  stoneC:   "#b3acc0",
+  berry:    "#d9483b",
+  cropA:    "#6f8f42",
+  cropB:    "#a8c25b",
+  cropC:    "#e0c96a",
+  cropD:    "#f6e2a0"
+};
+
+/* ------------------------------------------------- 5x7 bitmap font (no files) */
+const FONT_SRC = {
+  A:".###./#...#/#...#/#####/#...#/#...#/#...#",
+  B:"####./#...#/#...#/####./#...#/#...#/####.",
+  C:".###./#...#/#..../#..../#..../#...#/.###.",
+  D:"####./#...#/#...#/#...#/#...#/#...#/####.",
+  E:"#####/#..../#..../####./#..../#..../#####",
+  F:"#####/#..../#..../####./#..../#..../#....",
+  G:".###./#...#/#..../#.###/#...#/#...#/.###.",
+  H:"#...#/#...#/#...#/#####/#...#/#...#/#...#",
+  I:".###./..#../..#../..#../..#../..#../.###.",
+  J:"..###/...#./...#./...#./#..#./#..#./.##..",
+  K:"#...#/#..#./#.#../##.../#.#../#..#./#...#",
+  L:"#..../#..../#..../#..../#..../#..../#####",
+  M:"#...#/##.##/#.#.#/#...#/#...#/#...#/#...#",
+  N:"#...#/##..#/#.#.#/#..##/#...#/#...#/#...#",
+  O:".###./#...#/#...#/#...#/#...#/#...#/.###.",
+  P:"####./#...#/#...#/####./#..../#..../#....",
+  Q:".###./#...#/#...#/#...#/#.#.#/#..#./.##.#",
+  R:"####./#...#/#...#/####./#.#../#..#./#...#",
+  S:".####/#..../#..../.###./....#/....#/####.",
+  T:"#####/..#../..#../..#../..#../..#../..#..",
+  U:"#...#/#...#/#...#/#...#/#...#/#...#/.###.",
+  V:"#...#/#...#/#...#/#...#/#...#/.#.#./..#..",
+  W:"#...#/#...#/#...#/#.#.#/#.#.#/##.##/#...#",
+  X:"#...#/#...#/.#.#./..#../.#.#./#...#/#...#",
+  Y:"#...#/#...#/.#.#./..#../..#../..#../..#..",
+  Z:"#####/....#/...#./..#../.#.../#..../#####",
+  "0":".###./#...#/#..##/#.#.#/##..#/#...#/.###.",
+  "1":"..#../.##../..#../..#../..#../..#../.###.",
+  "2":".###./#...#/....#/...#./..#../.#.../#####",
+  "3":"####./....#/....#/.###./....#/....#/####.",
+  "4":"...#./..##./.#.#./#..#./#####/...#./...#.",
+  "5":"#####/#..../####./....#/....#/#...#/.###.",
+  "6":"..##./.#.../#..../####./#...#/#...#/.###.",
+  "7":"#####/....#/...#./..#../.#.../.#.../.#...",
+  "8":".###./#...#/#...#/.###./#...#/#...#/.###.",
+  "9":".###./#...#/#...#/.####/....#/...#./.##..",
+  " ":"...../...../...../...../...../...../.....",
+  ".":"...../...../...../...../...../.##../.##..",
+  ",":"...../...../...../...../.##../.##../.#...",
+  ":":"...../.##../.##../...../.##../.##../.....",
+  ";":"...../.##../.##../...../.##../.##../.#...",
+  "!":"..#../..#../..#../..#../..#../...../..#..",
+  "?":".###./#...#/....#/...#./..#../...../..#..",
+  "-":"...../...../...../#####/...../...../.....",
+  "_":"...../...../...../...../...../...../#####",
+  "'":"..#../..#../...../...../...../...../.....",
+  "\"":"#.#../#.#../...../...../...../...../.....",
+  "/":"....#/....#/...#./..#../.#.../#..../#....",
+  "\\":"#..../#..../.#.../..#../...#./....#/....#",
+  "(":"...#./..#../.#.../.#.../.#.../..#../...#.",
+  ")":".#.../..#../...#./...#./...#./..#../.#...",
+  "[":".###./.#.../.#.../.#.../.#.../.#.../.###.",
+  "]":".###./...#./...#./...#./...#./...#./.###.",
+  "%":"##..#/##..#/...#./..#../.#.../#..##/#..##",
+  "+":"...../..#../..#../#####/..#../..#../.....",
+  "=":"...../...../#####/...../#####/...../.....",
+  "*":"...../#.#.#/.#.#./..#../.#.#./#.#.#/.....",
+  "<":"...#./..#../.#.../#..../.#.../..#../...#.",
+  ">":".#.../..#../...#./....#/...#./..#../.#...",
+  "\u00d7":"...../#...#/.#.#./..#../.#.#./#...#/.....",
+  "\u2014":"...../...../...../#####/...../...../....."
+};
+const FONT = {};
+for (const k in FONT_SRC) FONT[k] = FONT_SRC[k].split("/");
+
+function textW(s, sc = 1) { return String(s).length * 6 * sc - sc; }
+
+function drawText(s, x, y, opts = {}) {
+  const sc = opts.scale || 1;
+  const col = opts.color || PAL.cream;
+  const pad = opts.shadow === false ? 0 : 1;
+  s = String(s).toUpperCase();
+  let cx = Math.round(x);
+  const cy = Math.round(y);
+  if (opts.shadow) {
+    const sh = opts.shadow === true ? PAL.ink : opts.shadow;
+    g.fillStyle = sh;
+    let sx = cx;
+    for (let i = 0; i < s.length; i++) {
+      const gl = FONT[s[i]] || FONT[" "];
+      for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++)
+        if (gl[r][c] === "#") g.fillRect(sx + c * sc + sc, cy + r * sc + sc, sc, sc);
+      sx += 6 * sc;
+    }
+  }
+  g.fillStyle = col;
+  for (let i = 0; i < s.length; i++) {
+    const gl = FONT[s[i]] || FONT[" "];
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 5; c++)
+      if (gl[r][c] === "#") g.fillRect(cx + c * sc, cy + r * sc, sc, sc);
+    cx += 6 * sc;
+  }
+  return cx;
+}
+
+function drawTextCentered(s, cx, y, opts = {}) {
+  drawText(s, cx - textW(s, opts.scale || 1) / 2, y, opts);
+}
+
+function wrapText(s, maxW, sc = 1) {
+  const words = String(s).split(" ");
+  const lines = [];
+  let line = "";
+  for (const w of words) {
+    const test = line ? line + " " + w : w;
+    if (textW(test, sc) > maxW && line) { lines.push(line); line = w; }
+    else line = test;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
+
+/* ---------------------------------------------------------------- utilities */
+function mulberry(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6D2B79F5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), 1 | t);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const hash = (x, y, s = 0) => {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(s | 0, 1274126177);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+};
+/* Smooth value noise. hash() alone is per-integer, which is why painting
+   ground straight from it looks like static; interpolating between lattice
+   points gives soft, organic patches instead. */
+function vnoise(x, y, s = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf), v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, s), b = hash(xi + 1, yi, s);
+  const c = hash(xi, yi + 1, s), d = hash(xi + 1, yi + 1, s);
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+}
+function fbm(x, y, s = 0) {
+  return vnoise(x * 0.045, y * 0.045, s) * 0.50
+       + vnoise(x * 0.11, y * 0.11, s + 101) * 0.30
+       + vnoise(x * 0.26, y * 0.26, s + 202) * 0.20;
+}
+
+/* Smooth value noise with bilinear interpolation. hash() alone is
+   discontinuous per integer, which is why painting ground straight from it
+   looked like static; interpolating lattice points gives soft organic blobs
+   that ignore tile borders. */
+function vnoise(x, y, seed) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const u = xf * xf * (3 - 2 * xf);
+  const v = yf * yf * (3 - 2 * yf);
+  const a = hash(xi, yi, seed), b = hash(xi + 1, yi, seed);
+  const c = hash(xi, yi + 1, seed), d = hash(xi + 1, yi + 1, seed);
+  return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v;
+}
+function fbm(x, y, seed) {
+  return vnoise(x * 0.055, y * 0.055, seed) * 0.50
+       + vnoise(x * 0.13, y * 0.13, seed + 71) * 0.30
+       + vnoise(x * 0.31, y * 0.31, seed + 137) * 0.20;
+}
+const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+const lerp = (a, b, t) => a + (b - a) * t;
+const smooth = t => t * t * (3 - 2 * t);
+
+function hex2rgb(h) {
+  return [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)];
+}
+function rgb2hex(r, gg, b) {
+  const c = v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0");
+  return "#" + c(r) + c(gg) + c(b);
+}
+function mix(a, b, t) {
+  const A = hex2rgb(a), B = hex2rgb(b);
+  return rgb2hex(lerp(A[0], B[0], t), lerp(A[1], B[1], t), lerp(A[2], B[2], t));
+}
+function shade(c, k) { // k<0 darker, k>0 lighter
+  const [r, gg, b] = hex2rgb(c);
+  return k < 0 ? rgb2hex(r * (1 + k), gg * (1 + k), b * (1 + k))
+               : rgb2hex(r + (255 - r) * k, gg + (255 - gg) * k, b + (255 - b) * k);
+}
+
+/* ------------------------------------------------------------ draw helpers */
+function fr(x, y, w, h, c) {
+  g.fillStyle = c;
+  g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+function dot(x, y, c) { fr(x, y, 1, 1, c); }
+function ellipse(cx, cy, rx, ry, c) {
+  g.fillStyle = c;
+  const y0 = Math.round(cy - ry), y1 = Math.round(cy + ry);
+  for (let y = y0; y <= y1; y++) {
+    const k = 1 - ((y - cy) * (y - cy)) / (ry * ry);
+    if (k <= 0) continue;
+    const w = Math.sqrt(k) * rx;
+    g.fillRect(Math.round(cx - w), y, Math.max(1, Math.round(w * 2)), 1);
+  }
+}
+/* ordered dither so gradients keep a hand-pixeled feel */
+const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+function ditherRect(x, y, w, h, c, amount, seed = 0) {
+  g.fillStyle = c;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const th = BAYER[(y + j) & 3][(x + i) & 3] / 16;
+    if (th < amount) g.fillRect(x + i, y + j, 1, 1);
+  }
+}
+function grain(x, y, w, h, c, prob, seed = 0) {
+  g.fillStyle = c;
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++)
+    if (hash(x + i, y + j, seed) < prob) g.fillRect(x + i, y + j, 1, 1);
+}
+
+/* ================================================================== THE MAP */
+const MW = 60, MH = 48;
+const WORLD_W = MW * TS, WORLD_H = MH * TS;
+const SKY_H = 6, SEA_H = 6;            // in tiles
+const BEACH_Y = SKY_H + SEA_H;         // first beach row
+
+const TL = { SKY: 0, DEEP: 1, SEA: 2, SAND: 3, GRASS: 4, GRASS2: 5, PATH: 6, SOIL: 7, PIER: 8, PLAZA: 9 };
+const map = new Uint8Array(MW * MH);
+const solid = new Uint8Array(MW * MH);   // 1 = cannot walk
+const at = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? TL.SKY : map[y * MW + x];
+const put = (x, y, t) => { if (x >= 0 && y >= 0 && x < MW && y < MH) map[y * MW + x] = t; };
+const isSolidTile = (x, y) => (x < 0 || y < 0 || x >= MW || y >= MH) ? true : solid[y * MW + x] === 1;
+
+(function buildWorld() {
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    let t = TL.GRASS;
+    if (y < SKY_H) t = TL.SKY;
+    else if (y < BEACH_Y) t = (y < SKY_H + 2) ? TL.DEEP : TL.SEA;
+    put(x, y, t);
+  }
+  // Shoreline: a few long flat runs at slightly different heights, joined
+  // by one-row steps. Long flats read as a real beach; this is also what
+  // guarantees no stray water can sit inside the sand.
+  const shoreRow = [];
+  const runs = [[0, 9, 13], [9, 21, 12], [21, 33, 11], [33, 44, 12], [44, MW, 13]];
+  for (const [xa, xb, row] of runs)
+    for (let x = xa; x < Math.min(xb, MW); x++) shoreRow[x] = row;
+
+  for (let x = 0; x < MW; x++) {
+    const shore = shoreRow[x];
+    for (let y = SKY_H; y < MH; y++) {
+      if (y < shore - 1) put(x, y, y < SKY_H + 3 ? TL.DEEP : TL.SEA);
+      else if (y < shore + 2) put(x, y, TL.SAND);
+      else if (at(x, y) === TL.SEA || at(x, y) === TL.DEEP) put(x, y, TL.GRASS);
+    }
+  }
+
+  // roads: wide enough to read, with a gentle bend
+  const road = (pts, w) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, ay] = pts[i], [bx, by] = pts[i + 1];
+      const steps = Math.max(Math.abs(bx - ax), Math.abs(by - ay)) * 4;
+      for (let s = 0; s <= steps; s++) {
+        const t = s / steps;
+        const cx = ax + (bx - ax) * t, cy = ay + (by - ay) * t;
+        for (let oy = -w; oy <= w; oy++) for (let ox = -w; ox <= w; ox++) {
+          if (Math.hypot(ox, oy) > w + 0.45) continue;
+          const x = Math.round(cx + ox), y = Math.round(cy + oy);
+          if (at(x, y) === TL.SEA || at(x, y) === TL.DEEP || at(x, y) === TL.SKY) continue;
+          put(x, y, TL.PATH);
+        }
+      }
+    }
+  };
+  road([[30, BEACH_Y + 1], [30, 20], [29, 24], [26, 27]], 0.62);   // pier -> square
+  road([[26, 27], [18, 29], [12, 31]], 0.52);                       // west to the farm
+  road([[26, 27], [34, 26], [40, 25]], 0.52);                       // east to the houses
+  road([[26, 27], [25, 33], [25, 40], [24, 47]], 0.52);             // south gate
+
+  // the village square: cobbled ground around the well, so the centre of the
+  // map reads as a real place and not just wider road. The radius wobbles with
+  // the angle so the outline is not a circle of stair-steps.
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const dx = Math.abs(x + 0.5 - 26.5), dy = Math.abs(y + 0.5 - 26.5);
+    // squircle: full size in the middle, corners pulled in
+    const R = 2.9;
+    const k = Math.pow(Math.pow(dx / R, 4) + Math.pow(dy / R, 4), 0.25);
+    if (k > 1) continue;
+    const t = at(x, y);
+    if (t === TL.PATH || t === TL.GRASS || t === TL.GRASS2) put(x, y, TL.PLAZA);
+  }
+
+  // farm beds, west of the village. Beds are two rows deep with a walking
+  // row between them: that is what makes a field read as worked ground
+  // instead of one big brown slab.
+  for (let y = 26; y <= 33; y++) {
+    if ((y - 26) % 3 === 2) continue;                  // walking row
+    for (let x = 7; x <= 15; x++)
+      if (at(x, y) === TL.GRASS || at(x, y) === TL.GRASS2) put(x, y, TL.SOIL);
+  }
+  // a second, smaller bed behind the houses
+  for (let y = 18; y <= 21; y++) {
+    if (y === 20) continue;
+    for (let x = 42; x <= 47; x++)
+      if (at(x, y) === TL.GRASS || at(x, y) === TL.GRASS2) put(x, y, TL.SOIL);
+  }
+
+  // pier: deck running out over the bay
+  for (let y = SKY_H + 1; y < BEACH_Y + 2; y++) { put(30, y, TL.PIER); put(31, y, TL.PIER); }
+
+  // grass variety, dithered so there is no checkerboard
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (at(x, y) !== TL.GRASS) continue;
+    const n = hash(x, y, 11);
+    const n2 = hash(x >> 1, y >> 1, 12);
+    if (n * 0.55 + n2 * 0.45 < 0.36) put(x, y, TL.GRASS2);
+  }
+
+  // solid pass
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const t = at(x, y);
+    solid[y * MW + x] = (t === TL.SKY || t === TL.SEA || t === TL.DEEP) ? 1 : 0;
+  }
+})();
+
+/* ============================================================ TERRAIN CACHE */
+/* The waterline, resolved to the pixel. The tile map only knows whole tiles,
+   so a beach built from it steps in 16px stairs. Sampling a wavy line here
+   lets the sand and the sea meet on an organic edge instead. */
+const shorePix = new Float32Array(WORLD_W);
+(function buildShoreline() {
+  // First sand row per column, in pixels. Sampling one column at a time would
+  // reproduce the 16px tile stair, so the column values are interpolated
+  // across the tile and then given a gentle wave.
+  const top = new Float32Array(MW).fill(-1);
+  for (let x = 0; x < MW; x++) {
+    for (let y = SKY_H; y < MH; y++) {
+      const t = at(x, y);
+      if (t !== TL.SEA && t !== TL.DEEP) { top[x] = y * TS; break; }
+    }
+  }
+  for (let wx = 0; wx < WORLD_W; wx++) {
+    const fx = clamp(wx / TS - 0.5, 0, MW - 1.001);
+    const x0 = Math.floor(fx), tx = fx - x0;
+    const a = top[x0] < 0 ? WORLD_H : top[x0];
+    const b = top[x0 + 1] < 0 ? a : top[x0 + 1];
+    const base = a + (b - a) * tx;
+    const w = (vnoise(wx * 0.035, 3.1, 501) - 0.5) * 6
+            + (vnoise(wx * 0.13, 8.7, 502) - 0.5) * 2.4;
+    shorePix[wx] = base + w;
+  }
+})();
+
+const terrain = document.createElement("canvas");
+terrain.width = WORLD_W; terrain.height = WORLD_H;
+const tg = terrain.getContext("2d");
+const seaTiles = [];
+const shoreTiles = [];
+
+(function paintTerrain() {
+  const rnd = mulberry(9137);
+  tg.imageSmoothingEnabled = false;
+  const F = (x, y, w, h, c) => { tg.fillStyle = c; tg.fillRect(x, y, w, h); };
+
+  /* ---------------------------------------------------------------------
+     Ground painting, pixel by pixel.
+
+     The map is a grid of 16px tiles, and reading it directly gives
+     stair-stepped borders wherever two materials meet: a road cutting across
+     grass lands in 16px steps, which is the single most obvious flaw of a
+     tile-painted scene.
+
+     So the tile map is turned into soft coverage FIELDS (one per material),
+     blurred so each boundary becomes a gentle ramp, and then every pixel picks
+     the material with the strongest field, nudged by a little noise. The
+     literal tile edges disappear; borders wander like a real edge. Collision
+     still uses the crisp tile grid, so gameplay is unaffected.
+     --------------------------------------------------------------------- */
+
+  const MAT = { GRASS: 0, PATH: 1, PLAZA: 2, SOIL: 3, SAND: 4, WATER: 5, PIER: 6 };
+  const NM = 7;
+  const tileMat = new Uint8Array(MW * MH);
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const t = at(x, y);
+    tileMat[y * MW + x] =
+      t === TL.SEA || t === TL.DEEP ? MAT.WATER :
+      t === TL.SAND ? MAT.SAND :
+      t === TL.PLAZA ? MAT.PLAZA :
+      t === TL.SOIL ? MAT.SOIL :
+      t === TL.PATH ? MAT.PATH :
+      t === TL.PIER ? MAT.PIER :
+      t === TL.SKY ? 255 : MAT.GRASS;
+  }
+
+  /* Warp the lookup coordinates before reading the tile map. Two octaves of
+     smooth noise, only a few pixels deep: tile borders stop being straight,
+     but sizes and positions are unchanged, so collision still matches what
+     you see. */
+  const warpX = (wx, wy) => (vnoise(wx * 0.030, wy * 0.030, 601) - 0.5) * 7.0
+                           + (vnoise(wx * 0.095, wy * 0.095, 602) - 0.5) * 3.0;
+  const warpY = (wx, wy) => (vnoise(wx * 0.030, wy * 0.030, 603) - 0.5) * 7.0
+                           + (vnoise(wx * 0.095, wy * 0.095, 604) - 0.5) * 3.0;
+
+  const matAtPx = (wx, wy) => {
+    const sx = Math.floor((wx + warpX(wx, wy)) / TS);
+    const sy = Math.floor((wy + warpY(wx, wy)) / TS);
+    return tileMat[clamp(sy, 0, MH - 1) * MW + clamp(sx, 0, MW - 1)];
+  };
+
+  // ---- per-material pixel colours ----------------------------------------
+  const grassCol = (wx, wy) => {
+    // One broad, slow drift plus a little grain. Earlier versions mixed the
+    // frequency bands evenly, which produced camouflage blotches about the
+    // size of a tile; here the large term dominates so the meadow reads as
+    // big soft areas of light and shade.
+    const n = vnoise(wx * 0.038, wy * 0.038, 7) * 0.34
+            + vnoise(wx * 0.085, wy * 0.085, 71) * 0.30
+            + vnoise(wx * 0.21, wy * 0.21, 137) * 0.22
+            + vnoise(wx * 0.60, wy * 0.60, 191) * 0.14
+            + (BAYER[wy & 3][wx & 3] / 16 - 0.5) * 0.03;
+    // Four narrow bands around the middle green: the field ripples instead of
+    // splitting into light and dark continents.
+    if (n < 0.40) return PAL.grassD;
+    if (n < 0.50) return PAL.grassA;
+    if (n < 0.70) return PAL.grassB;
+    if (n < 0.85) return PAL.grassC;
+    return PAL.grassE;
+  };
+  const pathCol = (wx, wy) => {
+    const n = fbm(wx, wy, 41) + (BAYER[wy & 3][wx & 3] / 16 - 0.5) * 0.10;
+    if (n < 0.40) return PAL.pathC;
+    if (n < 0.55) return PAL.pathA;
+    if (n < 0.74) return PAL.pathB;
+    return PAL.pathD;
+  };
+  const sandCol = (wx, wy) => {
+    const n = fbm(wx, wy, 61) + (BAYER[wy & 3][wx & 3] / 16 - 0.5) * 0.09;
+    let col;
+    if (n < 0.40) col = PAL.sandD;
+    else if (n < 0.52) col = PAL.sandA;
+    else if (n < 0.70) col = PAL.sandB;
+    else col = PAL.sandC;
+    // damp sand close to the water line
+    const wet = clamp(1 - (wy - shorePix[Math.min(WORLD_W - 1, wx)]) / 12, 0, 1);
+    return mix(col, "#b09872", wet * 0.30);
+  };
+  const soilCol = (wx, wy) => {
+    const base = hash(wx >> 1, wy, 88) < 0.5 ? PAL.soilA : PAL.soilB;
+    const clod = hash(wx * 3, wy >> 1, 90);
+    if (clod < 0.14) return PAL.soilD;
+    if (clod < 0.24) return PAL.soilC;
+    return base;
+  };
+  const waterCol = (wx, wy, k) => {
+    // k: 0 at the horizon, 1 at the beach
+    let col;
+    if (k < 0.55) col = mix("#2c4a63", PAL.waterA, smooth(k / 0.55));
+    else col = mix(PAL.waterA, PAL.waterB, smooth((k - 0.55) / 0.45));
+    // Aerial haze: warm and short. A grey haze reads as a dirty band, so this
+    // borrows the sunset colour instead.
+    col = mix(mix(PAL.waterB, "#d8a888", 0.40), col, smooth(clamp(k / 0.16, 0, 1)));
+    // long, flat bands, a row or two high: water reads horizontally, never as
+    // per-pixel noise
+    if (hash(Math.floor(wy / 2), 0, 400) < 0.30)
+      col = mix(col, PAL.waterB, 0.22);
+    return col;
+  };
+  const CELL = 5;
+  const stoneAt = (wx, wy) => {
+    const cx = Math.floor(wx / CELL), cy = Math.floor(wy / CELL);
+    let d1 = 1e9, d2 = 1e9, bx = 0, by = 0, bt = 0;
+    for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+      const gx = cx + ox, gy = cy + oy;
+      const sx = gx * CELL + 1 + hash(gx, gy, 370) * (CELL - 2);
+      const sy = gy * CELL + 1 + hash(gx, gy, 371) * (CELL - 2);
+      const ddx = wx - sx, ddy = wy - sy;
+      const d = ddx * ddx + ddy * ddy;
+      if (d < d1) { d2 = d1; d1 = d; bx = sx; by = sy; bt = hash(gx, gy, 372); }
+      else if (d < d2) d2 = d;
+    }
+    return { gap: Math.sqrt(d2) - Math.sqrt(d1), bx, by, t: bt };
+  };
+  const plazaCol = (wx, wy) => {
+    const st = stoneAt(wx, wy);
+    if (st.gap < 0.7) return "#3a362f";
+    let col = st.t < 0.22 ? "#7d7466" : st.t < 0.48 ? "#8a8172"
+            : st.t < 0.72 ? "#6f6659" : st.t < 0.90 ? "#958c7b" : "#655d52";
+    const rel = (wy - st.by) * 0.7 + (wx - st.bx) * 0.7;
+    if (st.gap < 1.7) return st.t < 0.5 ? "#544d44" : "#4c463d";
+    if (rel < -1.5) return "#a8a08d";
+    if (rel > 1.8) return "#57503f";
+    return col;
+  };
+
+  // ---- main pixel pass ---------------------------------------------------
+  const matPix = new Uint8Array(WORLD_W * WORLD_H);
+  const horizonPx = SKY_H * TS, beachPx = BEACH_Y * TS;
+
+  for (let wy = 0; wy < WORLD_H; wy++) {
+    for (let wx = 0; wx < WORLD_W; wx++) {
+      // gather scores; the noise keeps each boundary from tidying itself up
+      let bestM;
+      if (wy < SKY_H * TS) bestM = 255;              // open sky
+      else if (wy < SKY_H * TS + 5) bestM = MAT.WATER; // never warp the horizon
+      else bestM = matAtPx(wx, wy);
+      if (bestM === 255) { matPix[wy * WORLD_W + wx] = 255; continue; }
+      if (bestM === MAT.PIER) bestM = MAT.WATER;   // pier is drawn later
+
+      let col;
+      if (bestM === MAT.WATER) {
+        const k = clamp((wy - horizonPx) / (beachPx - horizonPx), 0, 1);
+        // the last couple of rows before the sand go pale and shallow
+        const edge = shorePix[Math.min(WORLD_W - 1, wx)];
+        if (wy > edge - 4) col = mix(PAL.waterC, PAL.waterD, 0.30 + hash(wx, wy, 522) * 0.34);
+        else col = waterCol(wx, wy, k);
+      } else if (bestM === MAT.SAND) {
+        const edge = shorePix[Math.min(WORLD_W - 1, wx)];
+        if (wy - edge < 3 && wy - edge > -2)
+          col = hash(wx, wy, 523) < 0.35 ? "#9d8761" : "#a8926d";
+        else col = sandCol(wx, wy);
+      } else if (bestM === MAT.PATH) col = pathCol(wx, wy);
+      else if (bestM === MAT.PLAZA) col = plazaCol(wx, wy);
+      else if (bestM === MAT.SOIL) col = soilCol(wx, wy);
+      else col = grassCol(wx, wy);
+
+      matPix[wy * WORLD_W + wx] = bestM;
+      F(wx, wy, 1, 1, col);
+    }
+  }
+
+  // ---- pier: timber deck, painted from the tiles --------------------------
+  // Boards run across the walkway, which is how a boardwalk looks from above;
+  // the earlier version laid a strong vertical seam every 8px and the deck
+  // read as a plank tower instead of a jetty.
+  const pierEnd = (x, y) => at(x, y) !== TL.PIER;
+
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (at(x, y) !== TL.PIER) continue;
+    const X = x * TS, Y = y * TS;
+
+    F(X, Y, TS, TS, PAL.woodD);
+
+    // crossings, one every three pixels, with a dark gap between
+    for (let i2 = 1; i2 < TS; i2 += 4) {
+      F(X, Y + i2, TS, 1, PAL.woodC);
+      F(X, Y + i2 + 1, TS, 1, PAL.woodE);
+    }
+    // grain
+    for (let i2 = 0; i2 < 10; i2++)
+      F(X + Math.floor(rnd() * TS), Y + Math.floor(rnd() * TS), 1, 1,
+        rnd() < 0.5 ? PAL.woodC : PAL.woodE);
+
+    // shade where the deck meets water, light where it meets the beach
+    if (pierEnd(x, y - 1)) for (let i2 = 0; i2 < TS; i2++) F(X + i2, Y, 1, 1, PAL.woodB);
+    if (pierEnd(x, y + 1)) for (let i2 = 0; i2 < TS; i2++) F(X + i2, Y + TS - 1, 1, 1, PAL.woodA);
+    if (pierEnd(x - 1, y)) for (let i2 = 0; i2 < TS; i2++) F(X, Y + i2, 1, 1, PAL.woodB);
+    if (pierEnd(x + 1, y)) for (let i2 = 0; i2 < TS; i2++) F(X + TS - 1, Y + i2, 1, 1, PAL.woodB);
+  }
+
+  // pilings under the head of the jetty, so the walkway has something to
+  // stand on. Drawn after the deck, in front of the water.
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (at(x, y) !== TL.PIER) continue;
+    if (at(x, y + 1) === TL.PIER) continue;
+    const X = x * TS, Y = y * TS;
+    for (let i2 = 3; i2 < TS; i2 += 6) {
+      F(X + i2, Y + TS - 1, 3, 4, PAL.woodA);
+      F(X + i2 + 1, Y + TS - 1, 1, 4, PAL.woodC);
+    }
+  }
+
+  // ---- decorations, placed only on ground that ended up bare -------------
+  const matOf = (wx, wy) =>
+    (wx < 0 || wy < 0 || wx >= WORLD_W || wy >= WORLD_H) ? 255
+      : matPix[wy * WORLD_W + wx];
+
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const X = x * TS, Y = y * TS;
+
+    // blades catching light
+    for (let b2 = 0; b2 < 4; b2++) {
+      if (hash(x * 5 + b2, y, 311) > 0.38) continue;
+      const px = X + 2 + Math.floor(hash(x * 5 + b2, y, 312) * 12);
+      const py = Y + 2 + Math.floor(hash(x * 5 + b2, y, 313) * 12);
+      if (matOf(px, py) !== MAT.GRASS) continue;
+      F(px, py - 1, 1, 2, PAL.grassE);
+      F(px + 1, py, 1, 1, PAL.grassC);
+    }
+
+    // tufts
+    if (hash(x, y, 31) < 0.30) {
+      const px = X + 3 + Math.floor(hash(x, y, 32) * 9);
+      const py = Y + 5 + Math.floor(hash(x, y, 33) * 7);
+      if (matOf(px, py) === MAT.GRASS) {
+        F(px, py - 2, 1, 3, PAL.grassC);
+        F(px + 1, py - 1, 1, 2, PAL.grassC);
+        F(px - 1, py - 1, 1, 2, PAL.grassD);
+        F(px + 2, py, 1, 1, PAL.grassD);
+        F(px, py, 1, 1, PAL.grassD);
+      }
+    }
+
+    // flowers
+    const fl = hash(x, y, 41);
+    if (fl < 0.075) {
+      const px = X + 4 + Math.floor(hash(x, y, 42) * 7);
+      const py = Y + 4 + Math.floor(hash(x, y, 43) * 7);
+      if (matOf(px, py) === MAT.GRASS) {
+        const col = fl < 0.024 ? PAL.coral : fl < 0.048 ? PAL.goldSoft : PAL.paper;
+        F(px, py - 1, 1, 1, col); F(px - 1, py, 1, 1, col);
+        F(px + 1, py, 1, 1, col); F(px, py + 1, 1, 1, col);
+        F(px, py, 1, 1, PAL.gold);
+      }
+    }
+
+    // pebbles on grass
+    if (hash(x, y, 51) < 0.04) {
+      const px = X + 5 + Math.floor(hash(x, y, 52) * 6);
+      const py = Y + 6 + Math.floor(hash(x, y, 53) * 6);
+      if (matOf(px, py) === MAT.GRASS) {
+        F(px, py, 2, 1, PAL.stoneA); F(px, py - 1, 1, 1, PAL.stoneB);
+      }
+    }
+
+    // road wear: ruts and small stones
+    if (hash(x, y, 61) < 0.24) {
+      const px = X + 4 + Math.floor(hash(x, y, 62) * 8);
+      const py = Y + 4 + Math.floor(hash(x, y, 63) * 8);
+      if (matOf(px, py) === MAT.PATH) {
+        F(px, py, 2, 1, PAL.stoneA); F(px, py - 1, 1, 1, PAL.stoneB);
+      }
+    }
+    if (hash(x, y, 65) < 0.6) {
+      const ry = Y + 3 + Math.floor(hash(x, y, 66) * 10);
+      for (let i2 = 0; i2 < TS; i2++)
+        if (hash(X + i2, ry, 67) < 0.62 && matOf(X + i2, ry) === MAT.PATH)
+          F(X + i2, ry, 1, 1, PAL.pathC);
+    }
+
+    // wind ripples on the beach
+    if (hash(x, y, 71) < 0.5) {
+      const py = Y + 2 + Math.floor(hash(x, y, 72) * 10);
+      const px = X + 1 + Math.floor(hash(x, y, 76) * 8);
+      const len = 6 + Math.floor(hash(x, y, 77) * 6);
+      for (let i2 = 0; i2 < len; i2++) {
+        const yy = py + (i2 > len * 0.55 ? 1 : 0);
+        if (matOf(px + i2, yy) !== MAT.SAND) continue;
+        F(px + i2, yy, 1, 1, PAL.sandD);
+        F(px + i2, yy + 1, 1, 1, PAL.sandC);
+      }
+    }
+
+    // shells
+    if (hash(x, y, 73) < 0.14) {
+      const px = X + 5 + Math.floor(hash(x, y, 74) * 6);
+      const py = Y + 5 + Math.floor(hash(x, y, 75) * 6);
+      if (matOf(px, py) === MAT.SAND) {
+        F(px, py, 2, 1, PAL.paper); F(px, py - 1, 1, 1, PAL.cream);
+      }
+    }
+
+    // moss in the cobbles
+    if (hash(x, y, 345) < 0.20) {
+      const px = X + 2 + Math.floor(hash(x, y, 346) * 11);
+      const py = Y + 2 + Math.floor(hash(x, y, 347) * 11);
+      if (matOf(px, py) === MAT.PLAZA) {
+        F(px, py, 2, 1, "#4f6340"); F(px + 1, py - 1, 1, 1, "#5f7549");
+      }
+    }
+
+    // plot edges: lit crest at the top, shade underneath and at the sides
+    if (tileMat[y * MW + x] === MAT.SOIL) {
+      for (let i2 = 0; i2 < TS; i2++) {
+        if (matOf(X + i2, Y + 1) === MAT.SOIL && matOf(X + i2, Y - 2) !== MAT.SOIL)
+          F(X + i2, Y + 1, 1, 1, hash(X + i2, Y, 83) < 0.55 ? PAL.soilD : PAL.soilB);
+        if (matOf(X + i2, Y + TS - 2) === MAT.SOIL && matOf(X + i2, Y + TS + 1) !== MAT.SOIL)
+          F(X + i2, Y + TS - 2, 1, 1, PAL.soilC);
+      }
+    }
+  }
+
+  /* ---- tile registries for the animated water ---- */
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const t = at(x, y);
+    if (t === TL.SEA || t === TL.DEEP) {
+      seaTiles.push({ x, y, X: x * TS, Y: y * TS, deep: t === TL.DEEP });
+      if (at(x, y + 1) === TL.SAND) shoreTiles.push({ x, y, X: x * TS, Y: y * TS });
+    }
+  }
+})();
+
+/* ================================================================ PROPS ART */
+const props = [];
+function addProp(o) { props.push(o); return o; }
+
+function blob(x, y, w, h, c) { ellipse(x, y, w, h, c); }
+
+function drawShadow(x, y, r, a = 0.26) {
+  // three stacked passes: a tight dark core and two wide, faint haloes, so the
+  // shadow fades out instead of ending on a hard ellipse edge
+  g.globalAlpha = a * 0.62;
+  ellipse(x, y, r * 1.55, r * 0.68, "#1b1220");
+  g.globalAlpha = a * 0.66;
+  ellipse(x, y, r * 1.18, r * 0.52, "#1b1220");
+  g.globalAlpha = a;
+  ellipse(x, y, r * 0.86, r * 0.38, "#1b1220");
+  g.globalAlpha = 1;
+}
+
+/* ---- house ---------------------------------------------------------- */
+function drawHouse(p) {
+  const { x, y, w, h } = p;
+  const left = Math.round(x - w / 2), top = Math.round(y - h);
+  drawShadow(x, y + 1, w * 0.52, 0.3);
+
+  // wall
+  fr(left, top, w, h, PAL.wallC);
+  fr(left, top, w, 3, PAL.wallB);
+  for (let i = 0; i < w; i += 5) fr(left + i, top + 3, 1, h - 3, PAL.wallB);
+  fr(left, top + h - 3, w, 3, PAL.wallA);
+  // corner posts
+  fr(left, top, 2, h, PAL.woodB);
+  fr(left + w - 2, top, 2, h, PAL.woodB);
+
+  // door
+  const dw = 8, dh = 12;
+  const dx = Math.round(x - dw / 2), dy = top + h - dh;
+  fr(dx - 1, dy - 1, dw + 2, dh + 1, PAL.woodA);
+  fr(dx, dy, dw, dh, PAL.woodC);
+  fr(dx + 1, dy + 1, dw - 2, dh - 1, PAL.woodD);
+  fr(dx + 2, dy + 2, 1, dh - 4, PAL.woodB);
+  dot(dx + dw - 3, dy + 6, PAL.gold);
+
+  // windows: lit once the village wakes, or warm as the evening comes on
+  const dusk = clamp((Game.clock % 1 - 0.34) / 0.42, 0, 1);
+  const lit = p.lit || (p.type === "house" && (Game.awake ? 1 : 0)) || (dusk > 0.5 ? 1 : 0);
+  const glass = lit ? PAL.glassLit : "#4a4758";
+  const drawWin = (wx, wy) => {
+    fr(wx - 1, wy - 1, 8, 8, PAL.woodA);
+    fr(wx, wy, 6, 6, glass);
+    fr(wx + 2, wy, 1, 6, PAL.woodB);
+    fr(wx, wy + 2, 6, 1, PAL.woodB);
+    if (lit) {
+      g.globalAlpha = 0.5; ellipse(wx + 3, wy + 3, 7, 7, "#ffcf87"); g.globalAlpha = 1;
+    }
+  };
+  drawWin(left + 3, top + 6);
+  drawWin(left + w - 10, top + 6);
+
+  // roof: shingled, overhanging both sides
+  const rh = Math.round(h * 0.52);
+  const over = 3;
+  for (let r = 0; r < rh; r++) {
+    const k = r / rh;
+    const half = (w / 2 + over) * (1 - k * 0.10);
+    const yy = top - r;
+    const col = (r % 3 === 0) ? PAL.roofC : (r % 3 === 1 ? PAL.roofB : PAL.roofA);
+    fr(x - half, yy, half * 2, 1, col);
+    // shingle notches
+    if (r % 2 === 0) for (let sx = x - half + 2; sx < x + half; sx += 4)
+      dot(sx + ((r % 4) ? 2 : 0), yy, PAL.roofD);
+  }
+  fr(x - (w / 2 + over), top - 1, w + over * 2, 1, PAL.roofD);
+  // ridge
+  fr(x - 5, top - rh - 1, 10, 2, PAL.roofA);
+  fr(x - 4, top - rh - 2, 8, 1, PAL.roofD);
+
+  // chimney + smoke
+  const chx = Math.round(x + w * 0.26), chy = top - rh + 2;
+  fr(chx, chy, 4, 8, PAL.woodB);
+  fr(chx, chy, 4, 1, PAL.woodA);
+  p._smoke = p._smoke || [];
+  for (let i = 0; i < 3; i++) {
+    const ph = (Game.time * 0.32 + i * 0.33 + (p.seed || 0)) % 1;
+    const sx = chx + 1 + Math.sin(ph * 6.2 + i) * 2.4;
+    const sy = chy - 2 - ph * 15;
+    g.globalAlpha = (1 - ph) * 0.30;
+    ellipse(sx, sy, 1.6 + ph * 3.2, 1.6 + ph * 3.2, "#d9ccc6");
+  }
+  g.globalAlpha = 1;
+}
+
+/* ---- lantern post --------------------------------------------------- */
+function drawLantern(p) {
+  const { x, y } = p;
+  drawShadow(x, y, 5, 0.28);
+  // post
+  fr(x - 1, y - 20, 3, 20, PAL.woodB);
+  fr(x, y - 20, 1, 20, PAL.woodD);
+  fr(x - 3, y - 3, 7, 3, PAL.stoneA);
+  // cross arm
+  fr(x - 4, y - 21, 9, 2, PAL.woodA);
+  // lantern body
+  const ly = y - 28;
+  fr(x - 4, ly, 9, 8, PAL.inkSoft);
+  fr(x - 3, ly + 1, 7, 6, p.lit ? PAL.glassLit : "#3f3b4e");
+  fr(x - 5, ly - 2, 11, 2, PAL.ink);
+  fr(x - 2, ly - 4, 5, 2, PAL.ink);
+  if (p.lit) {
+    g.globalAlpha = 0.55;
+    ellipse(x, ly + 4, 6, 5, PAL.gold);
+    g.globalAlpha = 1;
+    dot(x - 2, ly + 2, "#fff6dc"); dot(x + 2, ly + 4, "#fff6dc");
+  } else {
+    dot(x, ly + 3, "#5a5368");
+  }
+}
+
+/* ---- tree ----------------------------------------------------------- */
+function drawTree(p) {
+  const { x, y } = p;
+  const s = p.s || 1;
+  const sway = Math.sin(Game.time * 1.1 + (p.seed || 0) * 3) * (0.7 * s);
+  drawShadow(x, y + 1, 9 * s, 0.24);
+  // trunk
+  const th = Math.round(20 * s);
+  const tw = Math.max(2, Math.round(4 * s));
+  fr(x - tw / 2, y - th, tw, th, PAL.trunkB);
+  fr(x - tw / 2, y - th, 1, th, PAL.trunkC);
+  fr(x + tw / 2 - 1, y - th, 1, th, PAL.trunkA);
+  // roots
+  fr(x - tw / 2 - 1, y - 2, 2, 2, PAL.trunkB);
+  fr(x + tw / 2 - 1, y - 2, 2, 2, PAL.trunkB);
+
+  const cx = x + sway, cy = y - th - Math.round(7 * s);
+  const rw = Math.round(13 * s), rh = Math.round(10 * s);
+  // canopy mass
+  blob(cx, cy, rw, rh, PAL.leaf3);
+  blob(cx - rw * 0.55, cy + rh * 0.3, rw * 0.62, rh * 0.62, PAL.leaf3);
+  blob(cx + rw * 0.55, cy + rh * 0.24, rw * 0.66, rh * 0.6, PAL.leaf3);
+  // lit crown (sun from the right)
+  blob(cx + rw * 0.22, cy - rh * 0.3, rw * 0.66, rh * 0.56, PAL.leaf4);
+  blob(cx + rw * 0.42, cy - rh * 0.42, rw * 0.36, rh * 0.3, PAL.leaf5);
+  // shaded belly
+  blob(cx - rw * 0.2, cy + rh * 0.42, rw * 0.6, rh * 0.34, PAL.leaf2);
+  blob(cx - rw * 0.5, cy + rh * 0.5, rw * 0.34, rh * 0.22, PAL.leaf1);
+  // dappled texture
+  for (let i = 0; i < 26; i++) {
+    const a = hash((p.seed || 0) * 13 + i, i, 7) * 6.283;
+    const rr = Math.sqrt(hash(i, (p.seed || 0) * 7, 9));
+    const px = cx + Math.cos(a) * rw * rr * 0.92;
+    const py = cy + Math.sin(a) * rh * rr * 0.92;
+    const c = (py < cy) ? PAL.leaf5 : PAL.leaf2;
+    dot(px, py, c);
+  }
+  // rim light on the sun side
+  for (let i = 0; i < 10; i++) {
+    const a = -0.9 + i * 0.16;
+    dot(cx + Math.cos(a) * rw * 0.94, cy + Math.sin(a) * rh * 0.94, PAL.leaf6);
+  }
+  if (p.berries) for (let i = 0; i < 4; i++) {
+    const a = hash(i, (p.seed || 0), 3) * 6.283;
+    dot(cx + Math.cos(a) * rw * 0.6, cy + Math.sin(a) * rh * 0.6, PAL.berry);
+  }
+}
+
+/* ---- bush ----------------------------------------------------------- */
+function drawBush(p) {
+  const { x, y } = p;
+  const sway = Math.sin(Game.time * 1.4 + (p.seed || 0)) * 0.8;
+  drawShadow(x, y + 1, 7, 0.24);
+  blob(x + sway, y - 5, 7.5, 5.5, PAL.leaf2);
+  blob(x + sway - 2, y - 6, 5, 4, PAL.leaf3);
+  blob(x + sway + 2, y - 4, 4.5, 3.5, PAL.leaf4);
+  blob(x + sway + 3, y - 7, 2.5, 2, PAL.leaf5);
+  for (let i = 0; i < 10; i++) {
+    const a = hash(i, (p.seed || 0), 5) * 6.283;
+    dot(x + Math.cos(a) * 6 + sway, y - 5 + Math.sin(a) * 4, PAL.leaf1);
+  }
+  if (p.ripe) for (let i = 0; i < 5; i++) {
+    const a = hash(i, (p.seed || 0), 6) * 6.283;
+    const px = x + Math.cos(a) * 4.6 + sway, py = y - 5 + Math.sin(a) * 3.2;
+    dot(px, py, PAL.berry);
+    dot(px, py - 1, "#f07a63");
+  }
+}
+
+/* ---- fence ---------------------------------------------------------- */
+function drawFence(p) {
+  const { x, y, n = 3, dir = 1 } = p;
+  for (let i = 0; i < n; i++) {
+    const fx = Math.round(x + i * 9 * dir);
+    drawShadow(fx, y, 3, 0.2);
+    fr(fx, y - 10, 3, 10, PAL.woodC);
+    fr(fx, y - 10, 1, 10, PAL.woodE);
+    fr(fx, y - 11, 3, 1, PAL.woodD);
+  }
+  const x0 = Math.min(x, x + (n - 1) * 9 * dir);
+  const w = Math.abs((n - 1) * 9) + 3;
+  fr(x0, y - 8, w, 2, PAL.woodD);
+  fr(x0, y - 4, w, 2, PAL.woodC);
+}
+
+/* ---- market stall --------------------------------------------------- */
+function drawStall(p) {
+  const { x, y } = p;
+  drawShadow(x, y, 13, 0.28);
+  fr(x - 12, y - 11, 24, 11, PAL.woodC);
+  fr(x - 12, y - 11, 24, 2, PAL.woodE);
+  fr(x - 12, y - 2, 24, 2, PAL.woodB);
+  // goods
+  fr(x - 9, y - 15, 5, 4, "#c8483c");
+  fr(x - 9, y - 16, 5, 1, "#e8695a");
+  fr(x - 2, y - 14, 4, 3, PAL.gold);
+  fr(x + 4, y - 16, 5, 5, PAL.teal);
+  fr(x + 4, y - 17, 5, 1, "#7fc4bb");
+  // posts + awning
+  fr(x - 12, y - 26, 2, 16, PAL.woodB);
+  fr(x + 10, y - 26, 2, 16, PAL.woodB);
+  for (let i = 0; i < 5; i++) {
+    fr(x - 14 + i * 6, y - 27, 6, 8, i % 2 ? PAL.cream : PAL.coral);
+    fr(x - 14 + i * 6, y - 27, 6, 1, i % 2 ? "#fff6e2" : "#f0796a");
+  }
+  fr(x - 14, y - 20, 30, 1, PAL.coralDeep);
+  for (let i = 0; i < 5; i++) dot(x - 14 + i * 6 + 3, y - 18, PAL.coralDeep);
+}
+
+/* ---- well ----------------------------------------------------------- */
+function drawWell(p) {
+  const { x, y } = p;
+  drawShadow(x, y, 10, 0.28);
+  blob(x, y - 3, 9, 5, PAL.stoneA);
+  blob(x, y - 5, 8, 4, PAL.stoneB);
+  blob(x, y - 5, 5, 2.4, "#2c3f4e");
+  fr(x - 9, y - 12, 2, 9, PAL.woodB);
+  fr(x + 8, y - 12, 2, 9, PAL.woodB);
+  fr(x - 11, y - 14, 23, 3, PAL.roofB);
+  fr(x - 11, y - 14, 23, 1, PAL.roofD);
+  fr(x - 6, y - 11, 12, 2, PAL.woodC);
+  fr(x - 1, y - 10, 2, 4, PAL.woodA);
+}
+
+/* ---- boat ----------------------------------------------------------- */
+function drawBoat(p) {
+  const { x, y } = p;
+  const bob = Math.sin(Game.time * 1.1 + x * 0.1) * 1.2;
+  const yy = y + bob;
+  g.globalAlpha = 0.35; ellipse(x, y + 3, 11, 3, "#0d2434"); g.globalAlpha = 1;
+  fr(x - 10, yy - 4, 20, 5, PAL.woodC);
+  fr(x - 10, yy - 4, 20, 2, PAL.woodE);
+  fr(x - 8, yy - 6, 16, 2, PAL.woodD);
+  fr(x - 10, yy - 5, 2, 3, PAL.woodB);
+  fr(x + 8, yy - 5, 2, 3, PAL.woodB);
+  fr(x - 1, yy - 13, 2, 9, PAL.woodB);
+  g.globalAlpha = 0.9; fr(x + 1, yy - 13, 5, 7, PAL.cream); g.globalAlpha = 1;
+  fr(x + 1, yy - 13, 5, 1, PAL.coral);
+}
+
+/* ---- rock / driftwood ---------------------------------------------- */
+function drawRock(p) {
+  const { x, y } = p;
+  const s = p.s || 1;
+  drawShadow(x, y + 1, 7 * s, 0.22);
+  blob(x, y - 2 * s, 6 * s, 4 * s, PAL.stoneA);
+  blob(x - 1, y - 3 * s, 4 * s, 2.4 * s, PAL.stoneB);
+  blob(x - 2, y - 4 * s, 2 * s, 1.4 * s, PAL.stoneC);
+}
+function drawDriftwood(p) {
+  const { x, y } = p;
+  drawShadow(x, y, 9, 0.2);
+  fr(x - 9, y - 3, 18, 3, PAL.woodC);
+  fr(x - 9, y - 4, 14, 1, PAL.woodE);
+  fr(x + 5, y - 5, 3, 2, PAL.woodB);
+}
+
+/* ============================================================ PROP PLACING */
+function placeProps() {
+  // village houses
+  addProp({ type: "house", x: 22 * TS + 8, y: 20 * TS, w: 40, h: 26, side: 1, seed: 1 });
+  addProp({ type: "house", x: 36 * TS + 4, y: 20 * TS, w: 34, h: 22, side: 1, seed: 2 });
+  addProp({ type: "house", x: 26 * TS + 6, y: 15 * TS, w: 32, h: 20, side: 1, seed: 3 });
+  addProp({ type: "house", x: 44 * TS, y: 29 * TS, w: 28, h: 19, side: 1, seed: 4 });
+
+  // the four lanterns around the square
+  const lanternSpots = [[23, 24], [29, 24], [23, 30], [29, 30]];
+  lanternSpots.forEach(([tx, ty], i) => {
+    addProp({ type: "lantern", x: tx * TS + 8, y: ty * TS + 8, lit: false, idx: i });
+  });
+
+  addProp({ type: "well", x: 26 * TS + 8, y: 26 * TS + 4 });
+  addProp({ type: "stall", x: 32 * TS + 8, y: 23 * TS + 4 });
+
+  // pier furniture
+  addProp({ type: "boat", x: 34 * TS + 8, y: 11 * TS + 8 });
+  addProp({ type: "driftwood", x: 20 * TS + 8, y: 13 * TS + 6 });
+  addProp({ type: "rock", x: 12 * TS + 8, y: 13 * TS, s: 1.1 });
+  addProp({ type: "rock", x: 47 * TS + 4, y: 12 * TS + 8, s: 0.9 });
+  addProp({ type: "rock", x: 38 * TS + 8, y: 14 * TS, s: 0.7 });
+
+  // fences round the west farm
+  addProp({ type: "fence", x: 6 * TS + 8, y: 25 * TS, n: 4, dir: 1 });
+  addProp({ type: "fence", x: 6 * TS + 8, y: 34 * TS, n: 4, dir: 1 });
+  addProp({ type: "fence", x: 16 * TS + 6, y: 25 * TS, n: 3, dir: 1 });
+
+  // forest edge: left, right and behind the houses
+  const rnd = mulberry(4242);
+  const t = (x, y, extra) => addProp(Object.assign({
+    type: "tree", x, y, s: 0.85 + rnd() * 0.45, seed: Math.floor(rnd() * 999)
+  }, extra || {}));
+  for (let i = 0; i < 16; i++) t(1 * TS + rnd() * 4 * TS, (15 + rnd() * 30) * TS);
+  for (let i = 0; i < 20; i++) t((49 + rnd() * 9) * TS, (16 + rnd() * 30) * TS);
+  for (let i = 0; i < 12; i++) t((16 + rnd() * 26) * TS, (13 + rnd() * 2) * TS);
+  for (let i = 0; i < 6; i++) t((10 + rnd() * 8) * TS, (36 + rnd() * 8) * TS);
+
+  // berry bushes (forage nodes)
+  const bushSpots = [[17, 31], [14, 35], [9, 24], [39, 31], [46, 24], [21, 35], [50, 33]];
+  bushSpots.forEach(([bx, by], i) => {
+    addProp({ type: "bush", x: bx * TS + 8, y: by * TS + 8, ripe: true, seed: i, respawn: 0 });
+  });
+}
+
+/* ================================================================= PLAYER */
+const player = {
+  x: 26 * TS + 8, y: 32 * TS,
+  vx: 0, vy: 0, dir: 1, anim: 0, moving: false,
+  speed: 62, stamina: 100, water: false
+};
+
+function drawPlayer() {
+  const p = player;
+  const x = Math.round(p.x), y = Math.round(p.y);
+  const step = p.moving ? Math.sin(p.anim * 11) : 0;
+  const bob = p.moving ? Math.round(Math.abs(Math.cos(p.anim * 11)) * 0.6) : Math.round(Math.sin(Game.time * 1.6) * 0.4);
+
+  drawShadow(x, y + 1, 6, 0.30);
+
+  const base = y - 1 + bob;
+  // legs
+  const l1 = Math.round(step * 1.6), l2 = -l1;
+  fr(x - 3, base - 6, 2, 6 + l1, "#2b3550");
+  fr(x + 1, base - 6, 2, 6 + l2, "#2b3550");
+  fr(x - 4, base - 1 + l1, 3, 2, "#1c2233");
+  fr(x + 1, base - 1 + l2, 3, 2, "#1c2233");
+
+  // tunic
+  fr(x - 4, base - 15, 8, 10, PAL.cloth2);
+  fr(x - 4, base - 15, 8, 2, PAL.cloth3);
+  fr(x - 4, base - 7, 8, 2, PAL.cloth1);
+  fr(x - 1, base - 14, 1, 7, PAL.cloth1);
+  // belt
+  fr(x - 4, base - 9, 8, 1, PAL.woodB);
+
+  // arms
+  const sw = Math.round(step * 1.4);
+  fr(x - 5, base - 14 + sw, 1, 5, PAL.cloth1);
+  fr(x + 4, base - 14 - sw, 1, 5, PAL.cloth1);
+  fr(x - 5, base - 9 + sw, 1, 1, PAL.skin);
+  fr(x + 4, base - 9 - sw, 1, 1, PAL.skin);
+
+  // head
+  fr(x - 3, base - 21, 6, 6, PAL.skin);
+  fr(x - 3, base - 16, 6, 1, PAL.skinShade);
+  // hair
+  fr(x - 4, base - 23, 8, 3, PAL.hair);
+  fr(x - 4, base - 21, 1, 4, PAL.hair);
+  fr(x + 3, base - 21, 1, 4, PAL.hair);
+  if (p.dir > 0) fr(x - 4, base - 21, 3, 1, PAL.hair);
+  // eyes
+  if (p.dir >= 0) { dot(x + 1, base - 18, PAL.ink); dot(x + 2, base - 18, PAL.ink); }
+  else { dot(x - 1, base - 18, PAL.ink); dot(x - 2, base - 18, PAL.ink); }
+  // straw hat
+  fr(x - 5, base - 24, 10, 2, PAL.hat1);
+  fr(x - 5, base - 22, 10, 1, PAL.hat3);
+  fr(x - 3, base - 27, 6, 3, PAL.hat2);
+  fr(x - 3, base - 27, 6, 1, "#ffe0a8");
+  fr(x - 2, base - 24, 4, 1, PAL.hat3);
+}
+
+/* ============================================================ GAME STATE */
+const Game = {
+  mode: "title",          // title | play | shop | end
+  time: 0,
+  clock: 0.34,            // 0..1 through the afternoon/evening
+  day: 1,
+  coins: 60,
+  inv: { seed: 5, oil: 1, wheat: 0, fish: 0, berry: 0 },
+  lit: 0,
+  awake: false,
+  toast: "", toastT: 0,
+  hint: "",
+  fish: { state: "idle", t: 0, window: 0 },
+  shake: 0,
+  fade: 0,
+  bigMsg: "", bigT: 0
+};
+
+/* crops live on the soil tiles */
+const crops = [];
+(function initCrops() {
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    if (at(x, y) !== TL.SOIL) continue;
+    crops.push({ tx: x, ty: y, x: x * TS + 8, y: y * TS + 8, growth: 0, stage: "empty" });
+  }
+})();
+
+const CROP_GROW = 11;   // seconds to ripe
+
+function drawCrops() {
+  for (const c of crops) {
+    if (c.stage === "empty") continue;
+    const k = c.growth / CROP_GROW;
+    const wind = Math.sin(Game.time * 1.2 + c.tx * 0.5 + c.ty * 0.34);
+
+    if (c.stage === "sprout") {
+      const hgt = 3 + Math.round(k * 4);
+      for (let i2 = 0; i2 < 4; i2++) {
+        const bx = Math.round(c.x - 5 + i2 * 3 + wind * 0.4);
+        const hh = hgt - (i2 % 2);
+        fr(bx, c.y - hh, 1, hh, "#5f7d3e");
+        fr(bx, c.y - hh - 1, 1, 1, PAL.cropB);
+      }
+      continue;
+    }
+
+    // ---- ripe wheat ---------------------------------------------------
+    // A block of wheat needs overlapping ears, not isolated stalks. Stalks sit
+    // 2px apart and every ear is 3px wide, so the heads merge into a golden
+    // band while the stems below stay separate and airy.
+    const seed = c.tx * 131 + c.ty * 17;
+    const sway = wind * 0.7;
+
+    for (let row = 0; row < 2; row++) {
+      const back = row === 0;
+      const n = back ? 8 : 7;
+      const x0 = c.x - 7 + (back ? 0 : 1);
+      for (let i2 = 0; i2 < n; i2++) {
+        const r = hash(seed + i2, row, 240);
+        const r2 = hash(seed + i2, row + 9, 241);
+        const bx = Math.round(x0 + i2 * 2 + sway + (r - 0.5) * 0.9);
+        const hh = (back ? 6 : 8) + Math.round(r2 * 3);
+
+        // stem
+        fr(bx, c.y - hh, 1, hh, back ? "#4f6b36" : "#6b8a42");
+        fr(bx, c.y - 3, 1, 3, back ? "#415a2c" : "#587437");
+
+        // ear: 3px wide head, notched, with a pale tip
+        const ey = c.y - hh - 3;
+        const ex = bx - 1;
+        if (back) {
+          fr(ex, ey + 1, 3, 3, "#c0a054");
+          fr(ex + 1, ey, 1, 1, "#d4b469");
+        } else {
+          fr(ex, ey + 1, 3, 3, PAL.cropC);
+          fr(ex + 1, ey, 1, 1, PAL.cropD);
+          fr(ex, ey + 3, 1, 1, PAL.cropC);
+          fr(ex + 2, ey + 3, 1, 1, PAL.cropC);
+        }
+      }
+    }
+  }
+}
+
+function updateCrops(dt) {
+  for (const c of crops) {
+    if (c.stage === "empty") continue;
+    c.growth = Math.min(CROP_GROW, c.growth + dt);
+    if (c.stage === "sprout" && c.growth > CROP_GROW * 0.55) c.stage = "ripe";
+  }
+}
+
+/* ========================================================= INTERACTION */
+function nearestInteractable() {
+  const px = player.x, py = player.y;
+  let best = null, bestD = 1e9;
+  const consider = (kind, ref, d, range) => {
+    if (d < range && d < bestD) { bestD = d; best = { kind, ref }; }
+  };
+
+  // Reach is measured to the thing's base, and generous enough that standing
+  // next to it always works: about two tiles for a plot, a little more for the
+  // tall lantern posts and the stall counter.
+  for (const c of crops) {
+    consider("plot", c, Math.hypot(c.x - px, c.y - py), 22);
+  }
+  for (const p of props) {
+    if (p.type === "lantern") consider("lantern", p, Math.hypot(p.x - px, p.y - py), 30);
+    if (p.type === "bush") consider("bush", p, Math.hypot(p.x - px, p.y - py), 24);
+    if (p.type === "stall") consider("stall", p, Math.hypot(p.x - px, p.y - py), 32);
+    if (p.type === "well") consider("well", p, Math.hypot(p.x - px, p.y - py), 26);
+  }
+  // fishing: stand on the pier
+  const ptx = Math.floor(px / TS), pty = Math.floor(py / TS);
+  if (at(ptx, pty) === TL.PIER) consider("pier", null, 0.1, 999);
+
+  return best;
+}
+
+function labelFor(n) {
+  if (!n) return "";
+  if (n.kind === "plot") {
+    const c = n.ref;
+    if (c.stage === "empty") return "E  PLANT WHEAT";
+    if (c.stage === "ripe") return "E  HARVEST";
+    return "GROWING…";
+  }
+  if (n.kind === "lantern") return n.ref.lit ? "LIT" : "E  LIGHT LANTERN   (1 OIL)";
+  if (n.kind === "bush") return n.ref.ripe ? "E  FORAGE BERRIES" : "BARE BRANCHES";
+  if (n.kind === "stall") return "E  MARKET";
+  if (n.kind === "pier") return Game.fish.state === "idle" ? "E  FISH" : "WAIT…";
+  return "";
+}
+
+function toast(msg) { Game.toast = msg; Game.toastT = 2.6; }
+
+function interact() {
+  if (Game.mode !== "play") return;
+  const n = nearestInteractable();
+  if (!n) { toast("NOTHING HERE"); return; }
+
+  if (n.kind === "plot") {
+    const c = n.ref;
+    if (c.stage === "empty") {
+      if (Game.inv.seed <= 0) { toast("OUT OF SEEDS — BUY AT THE STALL"); return; }
+      Game.inv.seed--; c.stage = "sprout"; c.growth = 0;
+      toast("PLANTED WHEAT");
+      return;
+    }
+    if (c.stage === "ripe") {
+      c.stage = "empty"; c.growth = 0;
+      Game.inv.wheat++;
+      Game.coins += 14;
+      toast("HARVESTED  +14 COINS");
+      return;
+    }
+    toast("NOT RIPE YET");
+    return;
+  }
+
+  if (n.kind === "bush") {
+    const b = n.ref;
+    if (!b.ripe) { toast("IT WILL GROW BACK"); return; }
+    b.ripe = false; b.respawn = 22;
+    const n2 = 1 + Math.floor(Math.random() * 2);
+    Game.inv.berry += n2;
+    Game.coins += n2 * 6;
+    toast("FORAGED  +" + (n2 * 6) + " COINS");
+    return;
+  }
+
+  if (n.kind === "lantern") {
+    const l = n.ref;
+    if (l.lit) { toast("THIS ONE IS ALREADY LIT"); return; }
+    if (Game.inv.oil <= 0) { toast("NO OIL — TRY THE STALL OR THE PIER"); return; }
+    Game.inv.oil--;
+    l.lit = true;
+    Game.lit++;
+    Game.shake = 3;
+    toast("LANTERN LIT  " + Game.lit + " / 4");
+    if (Game.lit >= 4 && !Game.awake) {
+      Game.awake = true;
+      Game.bigMsg = "THE VILLAGE IS LIT";
+      Game.bigT = 4.2;
+      setTimeout(() => { if (Game.mode === "play") Game.mode = "end"; }, 2600);
+    }
+    return;
+  }
+
+  if (n.kind === "stall") { Game.mode = "shop"; return; }
+
+  if (n.kind === "pier") {
+    if (Game.fish.state !== "idle") return;
+    if (player.stamina < 12) { toast("TOO TIRED TO CAST"); return; }
+    player.stamina -= 8;
+    Game.fish.state = "wait";
+    Game.fish.t = 0;
+    Game.fish.window = 1.4 + Math.random() * 2.6;
+    Game.fish.biteAt = 0.9;
+    return;
+  }
+}
+
+function strike() {
+  if (Game.mode !== "play") return;
+  const f = Game.fish;
+  if (f.state === "bite") {
+    const roll = Math.random();
+    if (roll < 0.30) { Game.inv.oil++; toast("CAUGHT A LAMP EEL  +1 OIL"); }
+    else if (roll < 0.78) { Game.coins += 24; Game.inv.fish++; toast("CAUGHT A FISH  +24 COINS"); }
+    else { Game.coins += 10; Game.inv.fish++; toast("CAUGHT A SMALL FISH  +10 COINS"); }
+    f.state = "idle"; f.t = 0;
+  } else if (f.state === "wait") {
+    f.state = "idle"; f.t = 0;
+    toast("TOO EARLY — IT SWAM OFF");
+  }
+}
+
+function updateFishing(dt) {
+  const f = Game.fish;
+  if (f.state === "idle") return;
+  f.t += dt;
+  if (f.state === "wait") {
+    if (f.t > f.window) { f.state = "bite"; f.t = 0; }
+  } else if (f.state === "bite") {
+    if (f.t > 0.95) { f.state = "idle"; f.t = 0; toast("IT GOT AWAY"); }
+  }
+}
+
+function updateBushes(dt) {
+  for (const p of props) {
+    if (p.type !== "bush" || p.ripe) continue;
+    p.respawn -= dt;
+    if (p.respawn <= 0) p.ripe = true;
+  }
+}
+
+/* =============================================================== INPUT */
+const keys = new Set();
+const once = new Set();
+
+addEventListener("keydown", e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (!keys.has(k)) once.add(k);
+  keys.add(k);
+  if ([" ", "arrowup", "arrowdown", "arrowleft", "arrowright"].includes(k)) e.preventDefault();
+  if (Game.mode === "title" && (k === "e" || k === "enter" || k === " ")) {
+    Game.mode = "play";
+    once.clear();            // the key that started the game is spent
+  }
+  if (Game.mode === "end" && (k === "r" || k === "enter")) location.reload();
+});
+addEventListener("keyup", e => {
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  keys.delete(k);
+});
+
+function tapped(k) { return once.has(k); }
+
+/* pointer: tap to walk, tap again to act */
+const pointer = { x: null, y: null, down: false };
+function canvasPos(ev) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - r.left) / r.width * VW + cam.x,
+    y: (ev.clientY - r.top) / r.height * VH + cam.y
+  };
+}
+canvas.addEventListener("pointerdown", ev => {
+  const p = canvasPos(ev);
+  pointer.x = p.x; pointer.y = p.y; pointer.down = true;
+  if (Game.mode === "title") { Game.mode = "play"; return; }
+  if (Game.mode === "shop") {
+    // simple click targets
+    const wx = VW / 2, wy = VH / 2;
+    if (Math.abs(p.x - wx) < 90 && p.y > wy - 6 && p.y < wy + 8) buySeed();
+    else if (Math.abs(p.x - wx) < 90 && p.y > wy + 10 && p.y < wy + 24) buyOil();
+    else if (Math.abs(p.x - wx) < 90 && p.y > wy + 30 && p.y < wy + 44) Game.mode = "play";
+    return;
+  }
+  if (Game.mode === "end") { location.reload(); return; }
+});
+canvas.addEventListener("pointerup", () => { pointer.down = false; });
+canvas.addEventListener("pointermove", ev => {
+  if (!pointer.down) return;
+  const p = canvasPos(ev);
+  pointer.x = p.x; pointer.y = p.y;
+});
+
+/* shop */
+function buySeed() {
+  if (Game.coins < 12) return toast("NOT ENOUGH COINS");
+  Game.coins -= 12; Game.inv.seed += 3; toast("BOUGHT 3 SEEDS");
+}
+function buyOil() {
+  if (Game.coins < 40) return toast("NOT ENOUGH COINS");
+  Game.coins -= 40; Game.inv.oil += 1; toast("BOUGHT 1 OIL");
+}
+function updateShop() {
+  if (tapped("1")) buySeed();
+  if (tapped("2")) buyOil();
+  if (tapped("e") || tapped("escape") || tapped("x") || tapped(" ")) Game.mode = "play";
+  pointer.x = null;
+}
+
+/* =============================================================== UPDATE */
+function canWalk(x, y) {
+  const tx = Math.floor(x / TS), ty = Math.floor((y + 2) / TS);
+  if (isSolidTile(tx, ty)) return false;
+  if (isSolidTile(Math.floor((x - 3) / TS), ty)) return false;
+  if (isSolidTile(Math.floor((x + 3) / TS), ty)) return false;
+  return true;
+}
+
+function update(dt) {
+  Game.time += dt;
+  if (Game.toastT > 0) Game.toastT -= dt;
+  if (Game.bigT > 0) Game.bigT -= dt;
+  if (Game.shake > 0) Game.shake = Math.max(0, Game.shake - dt * 12);
+
+  // the evening clock only moves while you play
+  if (Game.mode === "play" || Game.mode === "shop") {
+    Game.clock += dt * 0.0022;   // about four minutes for a full day
+    if (Game.clock > 1.25) { Game.clock = 0.32; Game.day++; }
+  }
+
+  updateCrops(dt);
+  updateBushes(dt);
+  updateFishing(dt);
+
+  if (Game.mode === "shop") { updateShop(); once.clear(); return; }
+  if (Game.mode !== "play") { once.clear(); return; }
+
+  // movement
+  let dx = 0, dy = 0;
+  if (keys.has("a") || keys.has("arrowleft")) dx -= 1;
+  if (keys.has("d") || keys.has("arrowright")) dx += 1;
+  if (keys.has("w") || keys.has("arrowup")) dy -= 1;
+  if (keys.has("s") || keys.has("arrowdown")) dy += 1;
+
+  if (pointer.x !== null) {
+    const tx = pointer.x, ty = pointer.y;
+    const d = Math.hypot(tx - player.x, ty - player.y);
+    if (d > 7) { dx += (tx - player.x) / d; dy += (ty - player.y) / d; }
+    else pointer.x = null;
+  }
+
+  const mag = Math.hypot(dx, dy);
+  player.moving = mag > 0.01;
+  if (mag > 0.01) {
+    dx /= mag; dy /= mag;
+    const tired = player.stamina < 20 ? 0.62 : 1;
+    const sp = player.speed * tired;
+    if (canWalk(player.x + dx * sp * dt, player.y)) player.x += dx * sp * dt;
+    if (canWalk(player.x, player.y + dy * sp * dt)) player.y += dy * sp * dt;
+    player.x = clamp(player.x, 6, WORLD_W - 6);
+    player.y = clamp(player.y, SKY_H * TS + 10, WORLD_H - 4);
+    if (Math.abs(dx) > 0.15) player.dir = dx > 0 ? 1 : -1;
+    player.anim += dt * (sp / 13);
+    player.stamina = clamp(player.stamina + dt * 3.2, 0, 100);
+  } else {
+    player.anim += dt * 0.5;
+    player.stamina = clamp(player.stamina + dt * 7, 0, 100);
+  }
+
+  if (tapped("e") || tapped(" ")) {
+    if (Game.fish.state !== "idle") strike();
+    else interact();
+  }
+  once.clear();
+
+  Game.hint = labelFor(nearestInteractable());
+}
+
+/* =============================================================== CAMERA */
+const cam = { x: 0, y: 0 };
+function updateCamera(dt) {
+  const tx = player.x - VW / 2;
+  const ty = player.y - VH / 2 - 8;
+  const k = 1 - Math.pow(0.001, dt);
+  cam.x += (tx - cam.x) * k;
+  cam.y += (ty - cam.y) * k;
+  cam.x = clamp(cam.x, 0, WORLD_W - VW);
+  cam.y = clamp(cam.y, 0, WORLD_H - VH);
+}
+
+/* ================================================================= SKY */
+/* time of day drives the whole palette */
+function skyStops() {
+  const c = Game.clock % 1;
+  // three key moments: afternoon -> golden -> night
+  if (c < 0.34) {
+    const t = c / 0.34;
+    return {
+      n: lerp(0.02, 0.10, t),
+      top: mix("#59b7d8", "#4d7fb4", t),
+      mid: mix("#a9d6d8", "#d8a68a", t),
+      low: mix("#e6e0b8", "#f0a878", t),
+      hor: mix("#f6ecc4", "#ffc98d", t),
+      sun: "#fff6d8", sunGlow: "#ffeab0",
+      cloud: mix("#ffffff", "#ffd9ae", t),
+      cloudShade: mix("#cbd9e6", "#d59a86", t),
+      ambient: mix("#fff6dd", "#ffe0b0", t),
+      sunX: 0.74, sunY: 0.30 + t * 0.28
+    };
+  }
+  const t = clamp((c - 0.34) / 0.66, 0, 1);
+  return {
+    n: lerp(0.10, 0.92, t),
+    top: mix("#4d7fb4", "#1b1533", t),
+    mid: mix("#d8a68a", "#4a2b4e", t),
+    low: mix("#f0a878", "#8f4257", t),
+    hor: mix("#ffc98d", "#d4715a", t),
+    sun: mix("#fff2c8", "#ffcf8a", t),
+    sunGlow: mix("#ffeab0", "#ff9f6e", t),
+    cloud: mix("#ffd9ae", "#8f5a70", t),
+    cloudShade: mix("#d59a86", "#43283f", t),
+    ambient: mix("#ffe0b0", "#6a6a9e", t),
+    sunX: 0.74, sunY: 0.58 + t * 0.34
+  };
+}
+
+function ringAt(r, s) {
+  return mix(s.sunGlow, s.sun, clamp(1 - r / 56, 0, 1) * 0.6);
+}
+
+function drawSky() {
+  const s = skyStops();
+  const horizon = SKY_H * TS;
+  const W = WORLD_W;
+
+  // The sky lives in WORLD space, not screen space. Painting it at screen
+  // coordinates made it slide under the camera, which is what produced the
+  // hard horizontal seam where the painted sky met the real sea.
+  g.save();
+  g.translate(-Math.round(cam.x), -Math.round(cam.y));
+
+  // gradient, with a light ordered dither so it stays pixel art
+  for (let y = 0; y < horizon; y++) {
+    const k = clamp(y / horizon, 0, 1);
+    let col;
+    if (k < 0.42) col = mix(s.top, s.mid, smooth(k / 0.42));
+    else if (k < 0.76) col = mix(s.mid, s.low, smooth((k - 0.42) / 0.34));
+    else col = mix(s.low, s.hor, smooth((k - 0.76) / 0.24));
+    fr(0, y, W, 1, col);
+
+    if (y % 4 === 0) {
+      const nk = clamp((y + 1) / horizon, 0, 1);
+      let nc;
+      if (nk < 0.42) nc = mix(s.top, s.mid, smooth(nk / 0.42));
+      else if (nk < 0.76) nc = mix(s.mid, s.low, smooth((nk - 0.42) / 0.34));
+      else nc = mix(s.low, s.hor, smooth((nk - 0.76) / 0.24));
+      ditherRect(0, y, W, 1, nc, 0.30);
+    }
+  }
+
+  // Sun, low over the bay. The glow is built from a few dithered rings rather
+  // than flat alpha discs, which otherwise show as concentric circles.
+  const sx = WORLD_W * 0.46, sy = horizon * s.sunY + 4;
+  const ring = (r, a) => {
+    g.globalAlpha = a;
+    ellipse(sx, sy, r, r, ringAt(r, s));
+    g.globalAlpha = 1;
+  };
+  ring(56, 0.05); ring(42, 0.05); ring(30, 0.07);
+  ring(22, 0.10); ring(15, 0.14);
+  g.globalAlpha = 0.30; ellipse(sx, sy, 11, 11, s.sun); g.globalAlpha = 1;
+  ellipse(sx, sy, 8, 8, s.sun);
+  g.globalAlpha = 0.55; ellipse(sx, sy - 1, 5, 5, "#fffdf0"); g.globalAlpha = 1;
+
+  // clouds: a handful spread over the whole map width, drifting east
+  const N = 9;
+  for (let i2 = 0; i2 < N; i2++) {
+    const seed = i2 * 977;
+    const span = W + 260;
+    const drift = ((Game.time * (1.6 + hash(seed, i2, 6) * 2.2) + i2 * (span / N)) % span) - 130;
+    const cy = 12 + hash(seed, i2, 1) * 46;
+    const scale = 0.55 + hash(seed, i2, 2) * 0.75;
+
+    // keep clouds above the horizon
+    if (cy > horizon - 8 * scale) continue;
+
+    const parts = 4 + Math.floor(hash(seed, i2, 3) * 3);
+    for (let j2 = 0; j2 < parts; j2++) {
+      const px = drift + j2 * 13 * scale;
+      const pw = (12 + hash(seed, j2, 4) * 13) * scale;
+      const ph = (4 + hash(seed, j2, 5) * 4) * scale;
+      g.globalAlpha = 0.92;
+      ellipse(px, cy, pw, ph, s.cloud);
+      g.globalAlpha = 0.7;
+      ellipse(px, cy + ph * 0.44, pw * 0.86, ph * 0.42, s.cloudShade);
+      g.globalAlpha = 0.46;
+      ellipse(px, cy - ph * 0.30, pw * 0.52, ph * 0.34, mix(s.cloud, "#ffffff", 0.34));
+      g.globalAlpha = 1;
+    }
+  }
+
+  // gulls over the water
+  for (let i2 = 0; i2 < 5; i2++) {
+    const bx = ((Game.time * (13 + i2 * 3) + i2 * 173) % (W + 120)) - 60;
+    const by = horizon - 26 - i2 * 5 + Math.sin(Game.time * 0.9 + i2) * 3;
+    if (by < 8) continue;
+    const flap = Math.sin(Game.time * 7 + i2 * 2) > 0 ? 1 : 0;
+    const col = mix(s.top, "#ffffff", 0.25);
+    dot(bx, by, col); dot(bx + 1, by - flap, col); dot(bx + 2, by, col);
+    dot(bx + 3, by - flap, col); dot(bx + 4, by, col);
+  }
+
+  g.restore();
+}
+
+/* =============================================================== WATER */
+function drawWater() {
+  const s = skyStops();
+  const horizon = SKY_H * TS;
+  for (const t of seaTiles) {
+    const sx = t.X - cam.x, sy = t.Y - cam.y;
+    if (sx < -TS || sy < -TS || sx > VW || sy > VH) continue;
+    // the base colour is baked into the terrain canvas; here we only add
+    // movement so the bay never looks like a printed sheet
+
+    // layered ripples, animated
+    for (let r = 0; r < 3; r++) {
+      const yy = sy + 3 + r * 5;
+      const ph = Math.sin(Game.time * 1.3 + t.x * 0.7 + r * 1.7);
+      const off = Math.round(ph * 3);
+      g.globalAlpha = t.deep ? 0.16 : 0.26;
+      fr(sx + 2 + off, yy, 6, 1, t.deep ? PAL.waterC : PAL.waterD);
+      fr(sx + 9 - off, yy + 1, 4, 1, t.deep ? PAL.waterC : PAL.waterD);
+      g.globalAlpha = 1;
+    }
+
+    // the sun's glitter path
+    const sunX = VW * s.sunX;
+    const distToSun = Math.abs((t.X + 8) - (sunX + cam.x));
+    if (!t.deep && distToSun < 46) {
+      const gl = hash(t.x, t.y, Math.floor(Game.time * 7));
+      if (gl < 0.62) {
+        const strength = 0.30 + 0.55 * hash(t.x, t.y, 12);
+        g.globalAlpha = strength * (1 - distToSun / 60);
+        const gx = t.X + 3 + Math.floor(gl * 9) - cam.x;
+        const gy = t.Y + 4 + Math.floor(hash(t.x, t.y, 13) * 9) - cam.y;
+        fr(gx, gy, 3, 1, "#ffe6b4");
+        fr(gx + 1, gy - 1, 1, 1, "#fff6dc");
+        g.globalAlpha = 1;
+      }
+    }
+  }
+
+  // foam line where the water meets the sand
+  for (const f of shoreTiles) {
+    const sx = f.X - cam.x, sy = f.Y - cam.y;
+    if (sx < -TS || sy < -TS || sx > VW || sy > VH) continue;
+    const push = Math.round(Math.sin(Game.time * 1.6 + f.x * 0.8) * 1.2);
+    g.globalAlpha = 0.55;
+    fr(sx, sy + TS - 3 + push, TS, 1, PAL.waterE);
+    fr(sx + 2, sy + TS - 2 + push, TS - 5, 1, "#e8f6f0");
+    g.globalAlpha = 0.35;
+    fr(sx + 1, sy + TS - 4 + push, TS - 3, 1, PAL.waterE);
+    g.globalAlpha = 1;
+  }
+}
+
+/* =============================================================== LIGHT */
+function drawLighting() {
+  const s = skyStops();
+  const night = clamp((Game.clock % 1 - 0.36) / 0.5, 0, 1);
+  if (night <= 0.02) return;
+
+  g.save();
+  // dusk wash: a blue-violet veil rather than a blackout
+  g.globalCompositeOperation = "multiply";
+  g.fillStyle = mix(s.ambient, "#4a4a86", night * 0.72);
+  g.fillRect(0, 0, VW, VH);
+  g.restore();
+  // a little blue lift so shadows keep some colour
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  g.globalAlpha = night * 0.07;
+  g.fillStyle = "#2a3566";
+  g.fillRect(0, 0, VW, VH);
+  g.restore();
+
+  // warm pools from the lit lanterns, the windows and the player's lamp
+  g.save();
+  g.globalCompositeOperation = "lighter";
+  const pools = [];
+  for (const p of props) {
+    if (p.type === "lantern" && p.lit) pools.push({ x: p.x - cam.x, y: p.y - 24 - cam.y, r: 62, a: 0.80 });
+    if (p.type === "house" && night > 0.30)
+      pools.push({ x: p.x - cam.x, y: p.y - 12 - cam.y, r: 22, a: 0.16 * night });
+  }
+  pools.push({ x: player.x - cam.x, y: player.y - 14 - cam.y, r: 34, a: 0.40 });
+
+  for (const q of pools) {
+    const rad = q.r * (0.96 + Math.sin(Game.time * 3 + q.x) * 0.04);
+    // strength follows the night, or the lamps wash out the golden hour
+    const a = q.a * night;
+    const grad = g.createRadialGradient(q.x, q.y, 1, q.x, q.y, rad);
+    grad.addColorStop(0, "rgba(255,208,138," + a + ")");
+    grad.addColorStop(0.45, "rgba(255,168,104," + (a * 0.42) + ")");
+    grad.addColorStop(1, "rgba(255,140,80,0)");
+    g.fillStyle = grad;
+    g.beginPath(); g.arc(q.x, q.y, rad, 0, 6.2832); g.fill();
+  }
+  g.restore();
+
+  // stars at full night
+  if (night > 0.6) {
+    const a = (night - 0.6) / 0.4;
+    for (let i = 0; i < 40; i++) {
+      const x = hash(i, 1, 5) * VW;
+      const y = hash(i, 2, 5) * (SKY_H * TS * 0.8);
+      const tw = 0.4 + 0.6 * Math.abs(Math.sin(Game.time * 1.6 + i));
+      g.globalAlpha = a * tw * 0.9;
+      fr(x, y, 1, 1, i % 7 === 0 ? "#ffe9c0" : "#dfe6ff");
+    }
+    g.globalAlpha = 1;
+  }
+}
+
+/* =============================================================== HUD */
+function panel(x, y, w, h, alpha) {
+  g.globalAlpha = alpha === undefined ? 0.80 : alpha;
+  fr(x, y, w, h, "#1a1326");
+  g.globalAlpha = 1;
+  fr(x, y, w, 1, "#4a3f63");
+  fr(x, y + h - 1, w, 1, "#0c0913");
+  fr(x, y, 1, h, "#332a45");
+  fr(x + w - 1, y, 1, h, "#0c0913");
+}
+
+function drawHUD() {
+  if (Game.mode === "title") return;
+
+  // ---- clock / day
+  panel(6, 6, 92, 24);
+  drawText("DAY " + Game.day, 11, 10, { color: PAL.cream });
+  // sun/moon arc
+  const ax = 62, ay = 19, ar = 8;
+  fr(ax - ar, ay + 1, ar * 2 + 1, 1, "#3a3350");
+  const ang = Math.PI * (1 - (Game.clock % 1));
+  const hx = ax + Math.cos(ang) * ar;
+  const hy = ay - Math.sin(ang) * ar;
+  const isNight = (Game.clock % 1) > 0.62;
+  if (isNight) {
+    ellipse(hx, hy, 2, 2, "#e8eeff");
+    dot(hx - 1, hy - 1, "#8f96b8");
+  } else {
+    ellipse(hx, hy, 2, 2, PAL.gold);
+    dot(hx, hy - 3, PAL.goldSoft);
+  }
+
+  // ---- coins and stamina
+  panel(VW - 100, 6, 94, 24);
+  const cx0 = VW - 93;
+  // coin
+  ellipse(cx0 + 2, 15, 3, 3, PAL.gold);
+  ellipse(cx0 + 1, 14, 1.4, 1.4, PAL.goldSoft);
+  drawText(String(Game.coins), cx0 + 8, 11, { color: PAL.cream });
+  // stamina bar
+  fr(VW - 93, 21, 78, 3, "#2a2338");
+  const st = Math.round(78 * player.stamina / 100);
+  fr(VW - 93, 21, st, 3, player.stamina > 25 ? PAL.teal : PAL.coral);
+  fr(VW - 93, 21, st, 1, player.stamina > 25 ? "#7fc4bb" : "#f0796a");
+
+  // ---- inventory
+  const items = [["SEED", Game.inv.seed], ["OIL", Game.inv.oil], ["WHEAT", Game.inv.wheat], ["FISH", Game.inv.fish]];
+  const iw = 46;
+  panel(6, 34, 6 + items.length * iw, 17);
+  items.forEach(([lab, n], i) => {
+    const x = 11 + i * iw;
+    drawText(lab, x, 37, { color: "#9b90b2", scale: 1 });
+    drawText(String(n), x + textW(lab) + 4, 37, { color: n > 0 ? PAL.cream : "#6a6078" });
+  });
+
+  // ---- objective
+  if (!Game.awake) {
+    const txt = "LIGHT THE VILLAGE";
+    const w = textW(txt) + 76;
+    panel(VW - w - 6, VH - 32, w, 26);
+    drawText(txt, VW - w, VH - 26, { color: PAL.gold });
+    for (let i = 0; i < 4; i++) {
+      const lx = VW - w + textW(txt) + 8 + i * 8;
+      if (i < Game.lit) { fr(lx, VH - 26, 5, 5, PAL.gold); dot(lx + 1, VH - 27, PAL.goldSoft); }
+      else fr(lx, VH - 26, 5, 5, "#3a3350");
+    }
+    drawText("OIL " + Game.inv.oil + " / STALL OR PIER", VW - w, VH - 15, { color: "#8e84a2" });
+  }
+
+  // ---- context prompt
+  if (Game.mode === "play" && !Game.awake) {
+    const n = nearestInteractable();
+    if (n) {
+      const s = Game.fish.state !== "idle" ? "E  STRIKE NOW" : labelFor(n);
+      const w = textW(s) + 14;
+      panel(VW / 2 - w / 2, VH - 48, w, 18);
+      drawText(s, VW / 2 - w / 2 + 7, VH - 42, { color: PAL.cream });
+
+      const tx = (n.ref ? n.ref.x : player.x) - cam.x;
+      const ty = (n.ref ? n.ref.y : player.y) - cam.y - 30;
+      const bob = Math.sin(Game.time * 7) * 1.6;
+      // little chevron
+      const chx = Math.round(tx), chy = Math.round(ty + bob);
+      for (let i = 0; i < 3; i++) {
+        dot(chx - 2 + i, chy + i, PAL.gold);
+        dot(chx + 2 - i, chy + i, PAL.gold);
+      }
+    }
+  }
+
+  // ---- fishing meter
+  if (Game.fish.state !== "idle") {
+    const f = Game.fish;
+    const w = 132, x = VW / 2 - w / 2, y = VH - 74;
+    panel(x, y, w, 24);
+    if (f.state === "wait") drawText("WAITING FOR A BITE…", x + 8, y + 5, { color: PAL.cream });
+    else drawText("NOW!  PRESS E", x + 8, y + 5, { color: f.t < 0.45 ? PAL.goldSoft : PAL.coral });
+    fr(x + 8, y + 15, w - 16, 3, "#2a2338");
+    if (f.state === "bite") fr(x + 8, y + 15, Math.round((w - 16) * (1 - f.t / 0.95)), 3, PAL.coral);
+  }
+
+  // ---- toast
+  if (Game.toastT > 0) {
+    const a = clamp(Game.toastT / 0.6, 0, 1);
+    const w = textW(Game.toast) + 16;
+    g.globalAlpha = a;
+    panel(VW / 2 - w / 2, VH - 96, w, 20);
+    drawTextCentered(Game.toast, VW / 2, VH - 89, { color: PAL.gold });
+    g.globalAlpha = 1;
+  }
+
+  // ---- big message
+  if (Game.bigT > 0) {
+    const a = clamp(Game.bigT, 0, 1);
+    g.globalAlpha = a;
+    drawTextCentered(Game.bigMsg, VW / 2, VH / 2 - 22, { color: PAL.gold, scale: 2, shadow: PAL.ink });
+    drawTextCentered("THE HARBOUR WAKES", VW / 2, VH / 2 + 6, { color: PAL.cream });
+    g.globalAlpha = 1;
+  }
+
+  // ---- shop
+  if (Game.mode === "shop") {
+    g.globalAlpha = 0.55; fr(0, 0, VW, VH, "#0a0710"); g.globalAlpha = 1;
+    const w = 210, h = 96, x = VW / 2 - w / 2, y = VH / 2 - h / 2;
+    panel(x, y, w, h, 0.94);
+    drawText("MARKET", x + 12, y + 9, { color: PAL.gold });
+    drawText("COINS " + Game.coins, x + w - 12 - textW("COINS " + Game.coins), y + 9, { color: PAL.cream });
+    fr(x + 12, y + 22, w - 24, 1, "#3a3350");
+    drawText("1   3 SEEDS", x + 14, y + 30, { color: PAL.cream });
+    drawText("12 C", x + w - 14 - textW("12 C"), y + 30, { color: PAL.gold });
+    drawText("2   1 OIL", x + 14, y + 46, { color: PAL.cream });
+    drawText("40 C", x + w - 14 - textW("40 C"), y + 46, { color: PAL.gold });
+    fr(x + 12, y + 62, w - 24, 1, "#3a3350");
+    drawText("E   LEAVE", x + 14, y + 70, { color: "#9b90b2" });
+    drawText("WHEAT SELLS 14 / FISH 24", x + 14, y + 82, { color: "#6f6684" });
+  }
+}
+
+/* =============================================================== TITLE */
+function drawTitle() {
+  const horizon = Math.round(VH * 0.63);
+  const sunX = Math.round(VW * 0.5);
+  const sunY = horizon - 34;
+
+  // ---- sky --------------------------------------------------------------
+  for (let y = 0; y < horizon; y++) {
+    const k = y / horizon;
+    let col;
+    if (k < 0.38) col = mix("#241a38", "#5a2e50", smooth(k / 0.38));
+    else if (k < 0.70) col = mix("#5a2e50", "#b8544a", smooth((k - 0.38) / 0.32));
+    else col = mix("#b8544a", "#f4b070", smooth((k - 0.70) / 0.30));
+    fr(0, y, VW, 1, col);
+    if (y % 5 === 0) ditherRect(0, y, VW, 1, mix(col, "#ffffff", 0.05), 0.28);
+  }
+
+  // ---- sun: a small disc with a wide, faint halo ------------------------
+  for (const [r, a] of [[80, 0.035], [58, 0.05], [40, 0.07], [27, 0.10], [18, 0.15]]) {
+    g.globalAlpha = a;
+    ellipse(sunX, sunY, r, r, "#ffd9ab");
+    g.globalAlpha = 1;
+  }
+  g.globalAlpha = 0.40; ellipse(sunX, sunY, 12, 12, "#ffe9be"); g.globalAlpha = 1;
+  ellipse(sunX, sunY, 9, 9, "#fff8e6");
+
+  // ---- distant ridge, low, so it frames the sun instead of hiding it ----
+  for (let x = 0; x < VW; x++) {
+    const h = horizon - 6 - 6 * Math.abs(Math.sin(x * 0.013))
+            - 3 * Math.abs(Math.sin(x * 0.037 + 1.4))
+            - 2 * vnoise(x * 0.09, 3, 77);
+    fr(x, h, 1, horizon - h, "#4a2c4c");
+    // a warm rim on the ridge where the sun catches it
+    if (Math.abs(x - sunX) < 70) {
+      g.globalAlpha = 0.30 * (1 - Math.abs(x - sunX) / 70);
+      fr(x, h, 1, 1, "#ffb07a");
+      g.globalAlpha = 1;
+    }
+  }
+
+  // ---- the bay ----------------------------------------------------------
+  for (let y = horizon; y < VH; y++) {
+    const k = (y - horizon) / (VH - horizon);
+    fr(0, y, VW, 1, mix("#6b3a52", "#1b1126", smooth(Math.pow(k, 0.75))));
+  }
+
+  // reflection: wide, broken horizontal dashes, narrowing with distance
+  for (let i2 = 0; i2 < 40; i2++) {
+    const t2 = i2 / 40;
+    const yy = horizon + 1 + i2 * 1.5;
+    if (yy > VH) break;
+    const w = (34 + t2 * 18) * (0.35 + 0.65 * Math.abs(Math.sin(i2 * 1.31)));
+    const wob = Math.sin(Game.time * 1.7 + i2 * 0.8) * 2.5;
+    g.globalAlpha = 0.46 * (1 - t2 * 0.85);
+    fr(sunX - w / 2 + wob, yy, w, 1, "#ffbf8a");
+    g.globalAlpha = 1;
+  }
+  // glitter
+  for (let i2 = 0; i2 < 46; i2++) {
+    const t2 = hash(i2, 4, 11);
+    const yy = horizon + 2 + t2 * (VH - horizon - 8);
+    if (hash(i2, Math.floor(Game.time * 2.4), 5) > 0.5) continue;
+    g.globalAlpha = (0.55 - t2 * 0.4) * (0.55 + 0.45 * Math.sin(Game.time * 3.4 + i2));
+    const w = 1 + Math.floor(hash(i2, 2, 7) * 3);
+    fr(sunX + (hash(i2, 3, 9) - 0.5) * (30 + t2 * 150), yy, w, 1, "#ffd9a8");
+    g.globalAlpha = 1;
+  }
+
+  // ---- fireflies --------------------------------------------------------
+  for (let i2 = 0; i2 < 30; i2++) {
+    const a = hash(i2, 1, 7) * 6.283 + Game.time * 0.24;
+    const r = 46 + hash(i2, 2, 7) * 130;
+    const x = VW * 0.5 + Math.cos(a) * r;
+    const y = horizon - 22 + Math.sin(a * 1.5 + Game.time * 0.5) * 22;
+    g.globalAlpha = 0.20 + 0.62 * Math.abs(Math.sin(Game.time * 1.25 + i2 * 1.7));
+    dot(x, y, "#ffe6ac");
+    dot(x + 1, y, "#ffd18a");
+    g.globalAlpha = 1;
+  }
+
+  // ---- a scrim so the text always reads ---------------------------------
+  const sc = g.createLinearGradient(0, VH * 0.56, 0, VH);
+  sc.addColorStop(0, "rgba(16,10,24,0)");
+  sc.addColorStop(0.55, "rgba(16,10,24,0.55)");
+  sc.addColorStop(1, "rgba(16,10,24,0.92)");
+  g.fillStyle = sc;
+  g.fillRect(0, VH * 0.56, VW, VH * 0.44);
+
+  // ---- text -------------------------------------------------------------
+  drawTextCentered("SENJA", VW / 2, 24, { color: PAL.cream, scale: 3, shadow: PAL.ink });
+  drawTextCentered("A COZY 2D SLOW-LIVING GAME", VW / 2, 52, { color: PAL.gold, shadow: PAL.ink });
+  drawTextCentered("FARM / FISH / FORAGE / FIND THE LIGHT", VW / 2, 66, { color: "#e6d4b9", shadow: PAL.ink });
+
+  if (Math.sin(Game.time * 2.2) > -0.55)
+    drawTextCentered("PRESS  E  TO BEGIN", VW / 2, VH - 66, { color: PAL.cream, shadow: PAL.ink });
+
+  drawTextCentered("WASD / ARROWS  MOVE      E  INTERACT", VW / 2, VH - 40,
+                  { color: "#cdbfda", shadow: PAL.ink });
+  drawTextCentered("GROUP 6 / STUDIO AMETHYST / PROTOTYPE", VW / 2, VH - 22,
+                  { color: "#93849f", shadow: PAL.ink });
+}
+
+/* ================================================================ RENDER */
+function render() {
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.clearRect(0, 0, VW, VH);
+
+  if (Game.mode === "title") { drawTitle(); return; }
+
+  drawSky();
+
+  const sh = Game.shake > 0 ? (Math.random() - 0.5) * Game.shake : 0;
+  g.save();
+  g.translate(-Math.round(cam.x) + sh, -Math.round(cam.y) + sh * 0.5);
+
+  g.drawImage(terrain, 0, 0);
+  drawWater();
+  drawCrops();
+
+  // everything that needs y-sorting, so the player can walk behind it
+  const drawables = props.slice();
+  drawables.push({ y: player.y, draw: drawPlayer });
+  drawables.sort((a, b) => a.y - b.y);
+  for (const d of drawables) {
+    if (d.draw) d.draw(d);
+    else if (d.type === "house") drawHouse(d);
+    else if (d.type === "lantern") drawLantern(d);
+    else if (d.type === "tree") drawTree(d);
+    else if (d.type === "bush") drawBush(d);
+    else if (d.type === "fence") drawFence(d);
+    else if (d.type === "stall") drawStall(d);
+    else if (d.type === "well") drawWell(d);
+    else if (d.type === "boat") drawBoat(d);
+    else if (d.type === "rock") drawRock(d);
+    else if (d.type === "driftwood") drawDriftwood(d);
+  }
+
+  g.restore();
+
+  drawLighting();
+  drawHUD();
+
+  // vignette, very light, keeps the frame cozy
+  const vg = g.createRadialGradient(VW / 2, VH / 2, VH * 0.55, VW / 2, VH / 2, VH * 1.05);
+  vg.addColorStop(0, "rgba(0,0,0,0)");
+  vg.addColorStop(1, "rgba(12,8,20,0.20)");
+  g.fillStyle = vg;
+  g.fillRect(0, 0, VW, VH);
+
+  if (Game.mode === "end") {
+    g.globalAlpha = 0.55; fr(0, 0, VW, VH, "#0a0710"); g.globalAlpha = 1;
+    drawTextCentered("THE VILLAGE IS LIT", VW / 2, VH / 2 - 20, { color: PAL.gold, scale: 2, shadow: PAL.ink });
+    drawTextCentered("FOUR LANTERNS BURNING. THE HARBOUR IS AWAKE.", VW / 2, VH / 2 + 14, { color: PAL.cream });
+    drawTextCentered("R   PLAY AGAIN", VW / 2, VH / 2 + 34, { color: "#9b90b2" });
+  }
+}
+
+/* ================================================================ LOOP */
+let lastT = performance.now();
+function loop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000);
+  lastT = now;
+  update(dt);
+  updateCamera(dt);
+  render();
+  requestAnimationFrame(loop);
+}
+
+placeProps();
+requestAnimationFrame(loop);
+
+/* ------------------------------------------------------- fit to the window */
+function fit() {
+  const s = Math.min(innerWidth / VW, innerHeight / VH);
+  const k = Math.max(1, Math.floor(s * 2) / 2);
+  canvas.style.width = (VW * k) + "px";
+  canvas.style.height = (VH * k) + "px";
+}
+addEventListener("resize", fit);
+fit();
+
+/* --------------------------------------------- hooks used by the recorder */
+window.SENJA = {
+  Game, player, cam, crops, props,
+  go(tx, ty) { player.x = tx * TS + 8; player.y = ty * TS + 8; cam.x = player.x - VW / 2; cam.y = player.y - VH / 2; },
+  clock(v) { Game.clock = v; },
+  give(oil, seed, coins) { Game.inv.oil += oil || 0; Game.inv.seed += seed || 0; Game.coins += coins || 0; },
+  night() { Game.clock = 0.78; },
+  lightAll() { for (const p of props) if (p.type === "lantern") { p.lit = true; } Game.lit = 4; Game.awake = true; },
+  growAll() { for (const c of crops) { c.stage = "ripe"; c.growth = CROP_GROW; } },
+  plantAll() { let n = 0; for (const c of crops) { if (c.stage === "empty" && n < 20) { c.stage = "sprout"; c.growth = n % 4; n++; } } },
+  setMode(m) { Game.mode = m; },
+  at,
+  map() {
+    const chars = [".", "~", "s", "S", "p", "g", "G", "#", "8", "o"];
+    const rows = [];
+    for (let y = 0; y < MH; y++) {
+      let r = "";
+      for (let x = 0; x < MW; x++) r += chars[at(x, y)] || "?";
+      rows.push(r);
+    }
+    return rows.join("\n");
+  },
+  fish(state) { Game.fish.state = state; Game.fish.t = 0; Game.fish.window = 99; Game.fish.biteAt = 99; }
+};
+
+</script>
+</body>
+</html>
